@@ -1412,9 +1412,156 @@
       this.cacheDom();
       this.bindKeyboard();
       this.bindPointer();
+      this.bindUiDialogs();
       this.loadLevel(this.currentLevelIndex, false);
+      this.openMainMenu();
       this.lastFrameAt = performance.now();
       requestAnimationFrame((ts) => this.loop(ts));
+    }
+
+    closeAllDialogs() {
+      const dialogs = [
+        this.dom.dialogMenu,
+        this.dom.dialogLevels,
+        this.dom.dialogManual,
+        this.dom.dialogPause,
+        this.dom.dialogVictory,
+        this.dom.dialogGameover
+      ];
+      for (const d of dialogs) {
+        if (d && d.open) d.close();
+      }
+    }
+
+    openDialog(dlg) {
+      this.closeAllDialogs();
+      if (dlg && !dlg.open) {
+        dlg.showModal();
+      }
+    }
+
+    openMainMenu() {
+      this.state = 'menu';
+      const unlocked = this.storage.data.unlockedLevel;
+      const total = this.storage.getTotalScore();
+      this.dom.menuProgressSummary.textContent = `Sectors Unlocked: ${unlocked} / ${LEVELS.length} \u2022 Campaign Score: ${total}`;
+      this.dom.menuPlayBtn.textContent = unlocked > 1 ? `Continue Sector 0${unlocked}` : 'Launch Sector 01';
+      this.dom.menuAudioBtn.textContent = `Audio: ${this.audio.muted ? 'Muted' : 'Enabled'}`;
+      this.openDialog(this.dom.dialogMenu);
+    }
+
+    renderLevelGrid() {
+      const grid = this.dom.levelGrid;
+      grid.innerHTML = '';
+      for (const lvl of LEVELS) {
+        const unlocked = this.storage.isUnlocked(lvl.number);
+        const best = this.storage.getBestScore(lvl.number);
+        const stars = this.storage.getStars(lvl.number);
+        const starStr = `${'\u2605'.repeat(stars)}${'\u2606'.repeat(3 - stars)}`;
+
+        const card = document.createElement('article');
+        card.className = `level-card${unlocked ? '' : ' is-locked'}`;
+        card.setAttribute('role', 'listitem');
+
+        const head = document.createElement('div');
+        head.className = 'level-card-head';
+        const num = document.createElement('span');
+        num.className = 'level-card-num';
+        num.textContent = `SECTOR 0${lvl.number}`;
+        const st = document.createElement('span');
+        st.className = 'level-card-stars';
+        st.setAttribute('aria-label', `${stars} of 3 stars`);
+        st.textContent = starStr;
+        head.append(num, st);
+
+        const title = document.createElement('h2');
+        title.textContent = lvl.name;
+
+        const desc = document.createElement('p');
+        desc.textContent = lvl.subtitle;
+
+        const meta = document.createElement('div');
+        meta.className = 'level-card-meta';
+        const bestEl = document.createElement('span');
+        bestEl.textContent = `BEST: ${best}`;
+        const timeEl = document.createElement('span');
+        timeEl.textContent = `LIMIT: ${lvl.timeLimit}s`;
+        meta.append(bestEl, timeEl);
+
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = unlocked ? 'btn btn--primary' : 'btn btn--ghost';
+        btn.disabled = !unlocked;
+        btn.textContent = unlocked ? `Deploy Sector 0${lvl.number}` : 'Locked';
+        if (unlocked) {
+          btn.addEventListener('click', () => {
+            this.audio.playClick();
+            this.startLevel(lvl.number - 1);
+          });
+        }
+
+        card.append(head, title, desc, meta, btn);
+        grid.appendChild(card);
+      }
+    }
+
+    startLevel(index) {
+      this.closeAllDialogs();
+      this.loadLevel(index, true);
+      if (typeof this.rebuildRigSelector === 'function') {
+        this.rebuildRigSelector();
+      }
+      this.announce(`Started Sector ${this.level.number}: ${this.level.name}`);
+    }
+
+    bindUiDialogs() {
+      this.dom.menuPlayBtn.addEventListener('click', () => {
+        this.audio.playClick();
+        const targetIndex = Math.max(0, this.storage.data.unlockedLevel - 1);
+        this.startLevel(targetIndex);
+      });
+
+      this.dom.menuLevelsBtn.addEventListener('click', () => {
+        this.audio.playClick();
+        this.previousDialog = 'menu';
+        this.renderLevelGrid();
+        this.openDialog(this.dom.dialogLevels);
+      });
+
+      this.dom.menuManualBtn.addEventListener('click', () => {
+        this.audio.playClick();
+        this.openDialog(this.dom.dialogManual);
+      });
+
+      this.dom.menuAudioBtn.addEventListener('click', () => {
+        this.toggleMute();
+        this.dom.menuAudioBtn.textContent = `Audio: ${this.audio.muted ? 'Muted' : 'Enabled'}`;
+      });
+
+      this.dom.levelsBackBtn.addEventListener('click', () => {
+        this.audio.playClick();
+        if (this.previousDialog === 'pause') {
+          this.openDialog(this.dom.dialogPause);
+        } else {
+          this.openMainMenu();
+        }
+      });
+
+      this.dom.manualBackBtn.addEventListener('click', () => {
+        this.audio.playClick();
+        this.openMainMenu();
+      });
+    }
+
+    toggleMute() {
+      const next = !this.audio.muted;
+      this.audio.setMuted(next);
+      this.storage.setMuted(next);
+      if (!next) this.audio.playClick();
+      if (this.dom.btnMute) {
+        this.dom.btnMute.textContent = next ? 'SFX: OFF' : 'SFX: ON';
+        this.dom.btnMute.setAttribute('aria-pressed', String(next));
+      }
     }
 
     toWorldCoords(clientX, clientY) {
