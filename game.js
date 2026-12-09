@@ -1615,7 +1615,26 @@
 
       if (lockedCount === this.targets.length && this.targets.length > 0) {
         this.triggerVictory();
+      } else {
+        const avgLock = this.targets.reduce((acc, t) => acc + t.lockProgress, 0) / Math.max(1, this.targets.length);
+        this.score = Math.round(avgLock * 500 * this.level.number + (this.integrity / 100) * 200);
       }
+    }
+
+    computeScoreBreakdown() {
+      const base = 1000 * this.level.number;
+      const timeBonus = Math.round(this.timeRemaining * 35);
+      const cleanShotBonus = this.obstructionSeconds < 0.25 ? 400 : Math.max(0, Math.round(300 - this.obstructionSeconds * 90));
+      const precision = Math.round((this.integrity / 100) * 600) + cleanShotBonus;
+      const total = base + timeBonus + precision;
+
+      let stars = 1;
+      if (this.timeRemaining >= this.level.starThresholds.three && this.integrity >= 75) {
+        stars = 3;
+      } else if (this.timeRemaining >= this.level.starThresholds.two) {
+        stars = 2;
+      }
+      return { base, timeBonus, precision, total, stars };
     }
 
     triggerVictory() {
