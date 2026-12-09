@@ -1933,6 +1933,9 @@
       });
 
       window.addEventListener('keyup', (e) => {
+        if (e.key === ' ' && this.state === 'playing') {
+          e.preventDefault();
+        }
         this.keys.delete(e.key.toLowerCase());
       });
 
