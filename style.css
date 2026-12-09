@@ -1,0 +1,105 @@
+:root {
+  color-scheme: dark;
+
+  --bg-abyss: #050f1c;
+  --bg-fjord: #091d30;
+  --panel-glass: rgba(8, 22, 37, 0.88);
+  --panel-border: rgba(120, 200, 235, 0.24);
+  --panel-highlight: rgba(158, 232, 255, 0.1);
+
+  --text-primary: #ecf6ff;
+  --text-muted: #98b8d1;
+  --text-dim: #6787a1;
+
+  --accent-laser: #3ef7d4;
+  --accent-cyan: #58d5ff;
+  --accent-brass: #f2bc52;
+  --accent-frost: #9ee8ff;
+  --accent-thaw: #ff9a4a;
+  --accent-danger: #ff5d73;
+  --accent-success: #4bf5a8;
+
+  --font-sans: "Segoe UI", system-ui, -apple-system, BlinkMacSystemFont, "Helvetica Neue", Arial, sans-serif;
+  --font-mono: ui-monospace, "Cascadia Mono", "SFMono-Regular", Consolas, "Liberation Mono", monospace;
+
+  --radius-sm: 6px;
+  --radius-md: 10px;
+  --radius-lg: 14px;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  padding: 0;
+  block-size: 100%;
+  background: radial-gradient(circle at 50% 15%, #11314f 0%, var(--bg-fjord) 52%, var(--bg-abyss) 100%);
+  color: var(--text-primary);
+  font-family: var(--font-sans);
+  line-height: 1.4;
+}
+
+.app-shell {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  min-block-size: 100dvh;
+  max-block-size: 100dvh;
+  overflow: hidden;
+  padding: clamp(0.35rem, 1vw, 0.75rem);
+  gap: clamp(0.35rem, 0.8vw, 0.65rem);
+}
+
+.game-stage {
+  display: grid;
+  grid-template-rows: minmax(0, 1fr) auto;
+  gap: clamp(0.35rem, 0.8vw, 0.6rem);
+  min-block-size: 0;
+  min-inline-size: 0;
+}
+
+.canvas-frame {
+  position: relative;
+  display: grid;
+  place-items: center;
+  min-block-size: 0;
+  min-inline-size: 0;
+  border-radius: var(--radius-lg);
+  border: 1px solid var(--panel-border);
+  background: #061322;
+  box-shadow: 0 18px 42px rgba(0, 0, 0, 0.55), inset 0 0 0 1px rgba(255, 255, 255, 0.04);
+  overflow: hidden;
+}
+
+#fjord-canvas {
+  display: block;
+  inline-size: 100%;
+  block-size: 100%;
+  max-inline-size: 100%;
+  max-block-size: 100%;
+  aspect-ratio: 1200 / 700;
+  object-fit: contain;
+  cursor: crosshair;
+  touch-action: none;
+}
+
+.visually-hidden:where(:not(:focus-within, :active)) {
+  position: absolute !important;
+  clip-path: inset(50%) !important;
+  overflow: hidden !important;
+  width: 1px !important;
+  height: 1px !important;
+  margin: -1px !important;
+  padding: 0 !important;
+  border: 0 !important;
+  white-space: nowrap !important;
+}
+
+:where(button, [tabindex]):focus-visible {
+  outline: 3px solid var(--accent-brass);
+  outline-offset: 2px;
+}
