@@ -1033,12 +1033,27 @@
 
         ctx.restore();
 
-        // Rig badge
+        // Rig badge with high-contrast backing pill
         ctx.save();
         ctx.font = '700 11px ui-monospace, Consolas, monospace';
-        ctx.fillStyle = isActive ? '#f2bc52' : '#cbe6f7';
+        const badgeText = `${rig.id}:${rig.label}`;
+        const textW = ctx.measureText(badgeText).width;
+        const pillW = textW + 12;
+        const pillH = 18;
+        const pillX = pos.x - pillW * 0.5;
+        const pillY = pos.y - 44;
+        ctx.fillStyle = 'rgba(6, 19, 34, 0.86)';
+        ctx.strokeStyle = isActive ? 'rgba(242, 188, 82, 0.9)' : 'rgba(120, 200, 235, 0.5)';
+        ctx.lineWidth = 1.2;
+        ctx.beginPath();
+        ctx.roundRect(pillX, pillY, pillW, pillH, 5);
+        ctx.fill();
+        ctx.stroke();
+
+        ctx.fillStyle = isActive ? '#f2bc52' : '#e6f6ff';
         ctx.textAlign = 'center';
-        ctx.fillText(rig.label, pos.x, pos.y - 26);
+        ctx.textBaseline = 'middle';
+        ctx.fillText(badgeText, pos.x, pillY + pillH * 0.5 + 0.5);
         ctx.restore();
       }
     }
