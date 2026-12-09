@@ -1413,10 +1413,119 @@
       this.bindKeyboard();
       this.bindPointer();
       this.bindUiDialogs();
+      this.bindHudControls();
       this.loadLevel(this.currentLevelIndex, false);
+      this.rebuildRigSelector();
       this.openMainMenu();
       this.lastFrameAt = performance.now();
       requestAnimationFrame((ts) => this.loop(ts));
+    }
+
+    bindHudControls() {
+      this.dom.btnMute.textContent = this.audio.muted ? 'SFX: OFF' : 'SFX: ON';
+      this.dom.btnMute.setAttribute('aria-pressed', String(this.audio.muted));
+      this.dom.btnMute.addEventListener('click', () => this.toggleMute());
+
+      this.dom.btnRestart.addEventListener('click', () => {
+        if (this.state === 'playing' || this.state === 'paused') {
+          this.restartCurrentLevel();
+        }
+      });
+
+      this.dom.btnPause.addEventListener('click', () => {
+        if (this.state === 'playing' && typeof this.pauseGame === 'function') {
+          this.pauseGame();
+        }
+      });
+
+      this.dom.btnFireLaser.addEventListener('click', () => {
+        if (this.state === 'playing') {
+          this.toggleActiveLaser();
+        }
+      });
+
+      const bindHold = (btn, action) => {
+        const start = (e) => {
+          e.preventDefault();
+          if (this.state === 'playing') this.holdAction = action;
+        };
+        const stop = () => {
+          if (this.holdAction === action) this.holdAction = null;
+        };
+        btn.addEventListener('pointerdown', start);
+        btn.addEventListener('pointerup', stop);
+        btn.addEventListener('pointercancel', stop);
+        btn.addEventListener('pointerleave', stop);
+      };
+
+      bindHold(this.dom.ctrlSlideUp, 'up');
+      bindHold(this.dom.ctrlSlideDown, 'down');
+      bindHold(this.dom.ctrlRotCcw, 'ccw');
+      bindHold(this.dom.ctrlRotCw, 'cw');
+    }
+
+    rebuildRigSelector() {
+      const container = this.dom.rigSelector;
+      container.innerHTML = '';
+      for (const rig of this.rigs) {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'rig-pill';
+        btn.dataset.rigId = String(rig.id);
+        btn.textContent = `${rig.id}: ${rig.label}`;
+        btn.setAttribute('aria-pressed', String(rig.id === this.activeRigId));
+        btn.addEventListener('click', () => {
+          if (this.state === 'playing') {
+            this.selectRig(rig.id);
+          }
+        });
+        container.appendChild(btn);
+      }
+    }
+
+    syncHud() {
+      const thermal = this.renderer.computeThermalState(this.level, this.elapsed);
+      const rig = this.getActiveRig();
+      const avgLock = this.targets.reduce((acc, t) => acc + t.lockProgress, 0) / Math.max(1, this.targets.length);
+      const lockPct = Math.round(avgLock * 100);
+      const intPct = Math.round(this.integrity);
+
+      this.dom.hudLevelBadge.textContent = `SECTOR 0${this.level.number}`;
+      this.dom.hudLevelName.textContent = this.level.name;
+      this.dom.hudHint.textContent = this.state === 'playing' ? this.level.hint : '';
+      this.dom.hudScore.textContent = String(this.score).padStart(4, '0');
+      this.dom.hudTimer.textContent = MathUtil.formatTime(this.timeRemaining);
+
+      this.dom.hudTimer.classList.toggle('is-warning', this.timeRemaining <= 25 && this.timeRemaining > 12);
+      this.dom.hudTimer.classList.toggle('is-danger', this.timeRemaining <= 12);
+
+      const sign = thermal.tempC >= 0 ? '+' : '';
+      this.dom.hudTemp.textContent = `${sign}${thermal.tempC.toFixed(1)}°C`;
+      this.dom.hudTempPhase.textContent = thermal.phaseLabel;
+      this.dom.hudTempBar.style.inlineSize = `${Math.round(thermal.norm * 100)}%`;
+
+      this.dom.hudIntegrity.textContent = `${intPct}%`;
+      this.dom.hudIntegrityBar.style.inlineSize = `${intPct}%`;
+      this.dom.hudIntegrityBar.style.background = intPct > 50 ? 'var(--accent-success)' : (intPct > 25 ? 'var(--accent-thaw)' : 'var(--accent-danger)');
+
+      this.dom.hudLock.textContent = `${lockPct}%`;
+      this.dom.hudLockBar.style.inlineSize = `${lockPct}%`;
+
+      const effectiveDeg = rig.angleDeg + (this.level.thermal.enabled ? thermal.driftDeg : 0);
+      const degSign = effectiveDeg >= 0 ? '+' : '';
+      this.dom.hudAngle.textContent = `${degSign}${effectiveDeg.toFixed(1)}°`;
+      this.dom.hudElevation.textContent = `${Math.round(rig.railT * 100)}%`;
+
+      this.dom.btnFireLaser.setAttribute('aria-pressed', String(rig.laserOn));
+      this.dom.btnFireLaser.textContent = rig.laserOn ? 'CUT LASER [Space]' : 'FIRE LASER [Space]';
+
+      const pills = this.dom.rigSelector.querySelectorAll('.rig-pill');
+      for (const pill of pills) {
+        const isSel = Number(pill.dataset.rigId) === this.activeRigId;
+        if (pill.getAttribute('aria-pressed') !== String(isSel)) {
+          pill.setAttribute('aria-pressed', String(isSel));
+        }
+      }
     }
 
     closeAllDialogs() {
