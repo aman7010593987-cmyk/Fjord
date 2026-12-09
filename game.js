@@ -1401,7 +1401,15 @@
       this.score = 0;
 
       this.ripples = [];
-      this.snowflakes = [];
+      this.snowflakes = Array.from({ length: 44 }, (_, i) => ({
+        x: (i * 97) % WORLD_W,
+        y: (i * 53) % WORLD_H,
+        vx: -12 - (i % 4) * 5,
+        vy: 18 + (i % 5) * 6,
+        r: 1 + (i % 3) * 0.7,
+        alpha: 0.25 + (i % 4) * 0.12
+      }));
+      this.reducedMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
       this.shakeTimer = 0;
       this.shakeIntensity = 0;
 
@@ -2099,6 +2107,13 @@
     update(dt) {
       this.worldTime += dt;
 
+      if (!this.reducedMotion) {
+        for (const flake of this.snowflakes) {
+          flake.x = (flake.x + flake.vx * dt + WORLD_W) % WORLD_W;
+          flake.y = (flake.y + flake.vy * dt) % WORLD_H;
+        }
+      }
+
       for (let i = this.ripples.length - 1; i >= 0; i--) {
         const rp = this.ripples[i];
         rp.age += dt;
@@ -2247,6 +2262,30 @@
       );
       this.optics.drawBeams(ctx, traces, this.worldTime);
       this.renderer.drawRigs(ctx, this.rigs, this.activeRigId, this.level, thermal, this.worldTime);
+
+      // Ambient Arctic snowfall
+      if (!this.reducedMotion) {
+        ctx.save();
+        for (const flake of this.snowflakes) {
+          ctx.fillStyle = `rgba(228, 247, 255, ${flake.alpha})`;
+          ctx.beginPath();
+          ctx.arc(flake.x, flake.y, flake.r, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        ctx.restore();
+      }
+
+      // Subtle thermal frost/thaw edge vignette on active thermal sectors
+      if (this.level.thermal.enabled) {
+        ctx.save();
+        const intensity = Math.abs(thermal.expansion) * 0.16;
+        ctx.strokeStyle = thermal.expansion >= 0
+          ? `rgba(158, 232, 255, ${intensity.toFixed(2)})`
+          : `rgba(255, 154, 74, ${intensity.toFixed(2)})`;
+        ctx.lineWidth = 10;
+        ctx.strokeRect(5, 5, WORLD_W - 10, WORLD_H - 10);
+        ctx.restore();
+      }
 
       ctx.restore();
     }
