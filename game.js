@@ -932,5 +932,115 @@
         ctx.restore();
       }
     }
+
+    getRigWorldPosition(rig, level, thermal) {
+      const floe = level.floes[rig.floeIndex];
+      const floeRect = this.getFloeRect(floe, thermal);
+      const y1 = rig.railY1 + floeRect.rigOffsetY * 0.5;
+      const y2 = rig.railY2 + floeRect.rigOffsetY * 0.5;
+      return {
+        x: rig.baseX + floeRect.rigOffsetX,
+        y: MathUtil.lerp(y1, y2, rig.railT),
+        railY1: y1,
+        railY2: y2
+      };
+    }
+
+    drawRigs(ctx, rigs, activeRigId, level, thermal, time) {
+      for (const rig of rigs) {
+        const pos = this.getRigWorldPosition(rig, level, thermal);
+        const isActive = rig.id === activeRigId;
+        const effectiveDeg = rig.angleDeg + (level.thermal.enabled ? thermal.driftDeg : 0);
+        const rad = MathUtil.degToRad(effectiveDeg);
+
+        ctx.save();
+        // Survey rail track embedded on glacier floe
+        ctx.strokeStyle = 'rgba(26, 62, 88, 0.72)';
+        ctx.lineWidth = 8;
+        ctx.lineCap = 'round';
+        ctx.beginPath();
+        ctx.moveTo(pos.x, pos.railY1);
+        ctx.lineTo(pos.x, pos.railY2);
+        ctx.stroke();
+
+        ctx.strokeStyle = isActive ? 'rgba(242, 188, 82, 0.75)' : 'rgba(130, 178, 206, 0.45)';
+        ctx.lineWidth = 2;
+        ctx.setLineDash([6, 6]);
+        ctx.beginPath();
+        ctx.moveTo(pos.x, pos.railY1);
+        ctx.lineTo(pos.x, pos.railY2);
+        ctx.stroke();
+        ctx.setLineDash([]);
+
+        // Active selection halo
+        if (isActive) {
+          const haloR = 30 + Math.sin(time * 4) * 2;
+          ctx.strokeStyle = 'rgba(242, 188, 82, 0.6)';
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          ctx.arc(pos.x, pos.y, haloR, 0, Math.PI * 2);
+          ctx.stroke();
+        }
+
+        // Optical sightline preview (when laser off, or subtle vernier guide)
+        if (!rig.laserOn) {
+          ctx.save();
+          ctx.strokeStyle = isActive ? 'rgba(242, 188, 82, 0.34)' : 'rgba(158, 232, 255, 0.14)';
+          ctx.lineWidth = 1.4;
+          ctx.setLineDash([7, 8]);
+          ctx.beginPath();
+          ctx.moveTo(pos.x, pos.y);
+          ctx.lineTo(pos.x + Math.cos(rad) * 320, pos.y + Math.sin(rad) * 320);
+          ctx.stroke();
+          ctx.restore();
+        }
+
+        // Theodolite tripod base & leveling plate
+        ctx.fillStyle = '#1b3044';
+        ctx.strokeStyle = isActive ? '#f2bc52' : '#7ea9c8';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.arc(pos.x, pos.y, 17, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+
+        // Brass vernier degree arc
+        ctx.strokeStyle = 'rgba(242, 188, 82, 0.5)';
+        ctx.lineWidth = 1.6;
+        ctx.beginPath();
+        ctx.arc(pos.x, pos.y, 23, MathUtil.degToRad(rig.minAngle), MathUtil.degToRad(rig.maxAngle));
+        ctx.stroke();
+
+        // Rotating transit scope barrel
+        ctx.translate(pos.x, pos.y);
+        ctx.rotate(rad);
+
+        ctx.fillStyle = '#c89436';
+        ctx.strokeStyle = '#ffe39b';
+        ctx.lineWidth = 1.2;
+        ctx.beginPath();
+        ctx.roundRect(-12, -6, 36, 12, 3);
+        ctx.fill();
+        ctx.stroke();
+
+        // Eyepiece & Objective lens
+        ctx.fillStyle = '#25394d';
+        ctx.fillRect(-15, -4, 6, 8);
+        ctx.fillStyle = rig.laserOn ? '#3ef7d4' : '#7ae7ff';
+        ctx.beginPath();
+        ctx.arc(24, 0, 4.2, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.restore();
+
+        // Rig badge
+        ctx.save();
+        ctx.font = '700 11px ui-monospace, Consolas, monospace';
+        ctx.fillStyle = isActive ? '#f2bc52' : '#cbe6f7';
+        ctx.textAlign = 'center';
+        ctx.fillText(rig.label, pos.x, pos.y - 26);
+        ctx.restore();
+      }
+    }
   }
 })();
