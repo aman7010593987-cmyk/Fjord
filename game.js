@@ -1411,9 +1411,111 @@
 
       this.cacheDom();
       this.bindKeyboard();
+      this.bindPointer();
       this.loadLevel(this.currentLevelIndex, false);
       this.lastFrameAt = performance.now();
       requestAnimationFrame((ts) => this.loop(ts));
+    }
+
+    toWorldCoords(clientX, clientY) {
+      const rect = this.canvas.getBoundingClientRect();
+      const canvasRatio = WORLD_W / WORLD_H;
+      const boxRatio = rect.width / Math.max(1, rect.height);
+      let drawW = rect.width;
+      let drawH = rect.height;
+      let offsetX = 0;
+      let offsetY = 0;
+      if (boxRatio > canvasRatio) {
+        drawW = rect.height * canvasRatio;
+        offsetX = (rect.width - drawW) * 0.5;
+      } else {
+        drawH = rect.width / canvasRatio;
+        offsetY = (rect.height - drawH) * 0.5;
+      }
+      return {
+        x: MathUtil.clamp(((clientX - rect.left - offsetX) / drawW) * WORLD_W, 0, WORLD_W),
+        y: MathUtil.clamp(((clientY - rect.top - offsetY) / drawH) * WORLD_H, 0, WORLD_H)
+      };
+    }
+
+    aimRigToward(rig, wx, wy, thermal) {
+      const pos = this.renderer.getRigWorldPosition(rig, this.level, thermal);
+      const dx = Math.max(12, wx - pos.x);
+      const dy = wy - pos.y;
+      const desiredDeg = MathUtil.radToDeg(Math.atan2(dy, dx));
+      const driftOffset = this.level.thermal.enabled ? thermal.driftDeg : 0;
+      rig.angleDeg = MathUtil.clamp(desiredDeg - driftOffset, rig.minAngle, rig.maxAngle);
+      this.audio.playRatchet();
+    }
+
+    bindPointer() {
+      this.canvas.addEventListener('pointerdown', (e) => {
+        if (this.state !== 'playing') return;
+        if (e.button === 2) {
+          this.toggleActiveLaser();
+          return;
+        }
+        this.canvas.setPointerCapture(e.pointerId);
+        const { x: wx, y: wy } = this.toWorldCoords(e.clientX, e.clientY);
+        const thermal = this.renderer.computeThermalState(this.level, this.elapsed);
+
+        // Check if clicking near a rig or its rail to select / slide
+        for (const rig of this.rigs) {
+          const pos = this.renderer.getRigWorldPosition(rig, this.level, thermal);
+          const distToRig = Math.hypot(wx - pos.x, wy - pos.y);
+          const onRailColumn = Math.abs(wx - pos.x) <= 28 && wy >= pos.railY1 - 16 && wy <= pos.railY2 + 16;
+          if (distToRig <= 32 || onRailColumn) {
+            if (this.activeRigId !== rig.id) {
+              this.selectRig(rig.id);
+            }
+            this.pointerDragMode = 'rail';
+            rig.railT = MathUtil.clamp((wy - pos.railY1) / Math.max(1, pos.railY2 - pos.railY1), 0, 1);
+            this.audio.playRatchet();
+            return;
+          }
+        }
+
+        this.pointerDragMode = 'aim';
+        this.aimRigToward(this.getActiveRig(), wx, wy, thermal);
+      });
+
+      this.canvas.addEventListener('pointermove', (e) => {
+        if (this.state !== 'playing' || !this.pointerDragMode) return;
+        const { x: wx, y: wy } = this.toWorldCoords(e.clientX, e.clientY);
+        const thermal = this.renderer.computeThermalState(this.level, this.elapsed);
+        const rig = this.getActiveRig();
+
+        if (this.pointerDragMode === 'rail') {
+          const pos = this.renderer.getRigWorldPosition(rig, this.level, thermal);
+          rig.railT = MathUtil.clamp((wy - pos.railY1) / Math.max(1, pos.railY2 - pos.railY1), 0, 1);
+          this.audio.playRatchet();
+        } else if (this.pointerDragMode === 'aim') {
+          this.aimRigToward(rig, wx, wy, thermal);
+        }
+      });
+
+      const endDrag = () => {
+        this.pointerDragMode = null;
+      };
+      this.canvas.addEventListener('pointerup', endDrag);
+      this.canvas.addEventListener('pointercancel', endDrag);
+
+      this.canvas.addEventListener('dblclick', () => {
+        if (this.state === 'playing') this.toggleActiveLaser();
+      });
+
+      this.canvas.addEventListener('contextmenu', (e) => {
+        if (this.state === 'playing') e.preventDefault();
+      });
+
+      this.canvas.addEventListener('wheel', (e) => {
+        if (this.state !== 'playing') return;
+        e.preventDefault();
+        const rig = this.getActiveRig();
+        const step = Math.sign(e.deltaY) * 0.65;
+        rig.angleDeg = MathUtil.clamp(rig.angleDeg + step, rig.minAngle, rig.maxAngle);
+        this.audio.playRatchet();
+      }, { passive: false });
     }
 
     bindKeyboard() {
