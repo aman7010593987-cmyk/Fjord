@@ -1660,6 +1660,101 @@
         this.audio.playClick();
         this.openMainMenu();
       });
+
+      this.dom.pauseResumeBtn.addEventListener('click', () => this.resumeGame());
+      this.dom.pauseRestartBtn.addEventListener('click', () => this.restartCurrentLevel());
+      this.dom.pauseLevelsBtn.addEventListener('click', () => {
+        this.audio.playClick();
+        this.previousDialog = 'pause';
+        this.renderLevelGrid();
+        this.openDialog(this.dom.dialogLevels);
+      });
+      this.dom.pauseMenuBtn.addEventListener('click', () => {
+        this.audio.playClick();
+        this.openMainMenu();
+      });
+
+      this.dom.victoryNextBtn.addEventListener('click', () => {
+        this.audio.playClick();
+        if (this.currentLevelIndex + 1 < LEVELS.length) {
+          this.startLevel(this.currentLevelIndex + 1);
+        } else {
+          this.openMainMenu();
+        }
+      });
+      this.dom.victoryReplayBtn.addEventListener('click', () => this.restartCurrentLevel());
+      this.dom.victoryLevelsBtn.addEventListener('click', () => {
+        this.audio.playClick();
+        this.previousDialog = 'menu';
+        this.renderLevelGrid();
+        this.openDialog(this.dom.dialogLevels);
+      });
+
+      this.dom.gameoverRetryBtn.addEventListener('click', () => this.restartCurrentLevel());
+      this.dom.gameoverLevelsBtn.addEventListener('click', () => {
+        this.audio.playClick();
+        this.previousDialog = 'menu';
+        this.renderLevelGrid();
+        this.openDialog(this.dom.dialogLevels);
+      });
+      this.dom.gameoverMenuBtn.addEventListener('click', () => {
+        this.audio.playClick();
+        this.openMainMenu();
+      });
+    }
+
+    pauseGame() {
+      if (this.state !== 'playing') return;
+      this.state = 'paused';
+      this.keys.clear();
+      this.holdAction = null;
+      this.audio.playClick();
+      this.dom.pauseSectorLabel.textContent = `Sector 0${this.level.number}: ${this.level.name}`;
+      this.openDialog(this.dom.dialogPause);
+      this.announce('Game paused');
+    }
+
+    resumeGame() {
+      if (this.state !== 'paused') return;
+      this.audio.playClick();
+      this.closeAllDialogs();
+      this.state = 'playing';
+      this.announce('Game resumed');
+    }
+
+    handleVictory() {
+      const breakdown = this.computeScoreBreakdown();
+      this.score = breakdown.total;
+      this.storage.recordCompletion(this.level.number, breakdown.total, breakdown.stars);
+
+      const isFinal = this.currentLevelIndex === LEVELS.length - 1;
+      this.dom.victoryTitle.textContent = isFinal ? 'Fjord Master Complete!' : `Sector 0${this.level.number} Bridged!`;
+      this.dom.victoryStars.textContent = `${'\u2605'.repeat(breakdown.stars)}${'\u2606'.repeat(3 - breakdown.stars)}`;
+      this.dom.victoryStars.setAttribute('aria-label', `${breakdown.stars} of 3 stars`);
+      this.dom.vicBase.textContent = String(breakdown.base);
+      this.dom.vicTime.textContent = `+${breakdown.timeBonus}`;
+      this.dom.vicPrecision.textContent = `+${breakdown.precision}`;
+      this.dom.vicTotal.textContent = String(breakdown.total);
+
+      if (isFinal) {
+        this.dom.victoryMessage.textContent = `All 5 Arctic sectors bridged! Campaign Total: ${this.storage.getTotalScore()} pts.`;
+        this.dom.victoryNextBtn.textContent = 'Main Menu';
+      } else {
+        const nextLvl = LEVELS[this.currentLevelIndex + 1];
+        this.dom.victoryMessage.textContent = `Unlocked Sector 0${nextLvl.number}: ${nextLvl.name}`;
+        this.dom.victoryNextBtn.textContent = `Next: Sector 0${nextLvl.number}`;
+      }
+
+      this.openDialog(this.dom.dialogVictory);
+      this.announce(`Victory! Score ${breakdown.total}, ${breakdown.stars} stars`);
+    }
+
+    handleGameOver(reason) {
+      this.keys.clear();
+      this.holdAction = null;
+      this.dom.gameoverReason.textContent = reason;
+      this.openDialog(this.dom.dialogGameover);
+      this.announce(`Game over: ${reason}`);
     }
 
     toggleMute() {
