@@ -1209,4 +1209,166 @@
       }
     }
   }
+
+  // === Laser Optics, Raycasting & Viaduct Bridge Renderer ===
+  class OpticsSystem {
+    traceRigBeam(rig, renderer, level, thermal, icebergSystem, targets, time) {
+      const pos = renderer.getRigWorldPosition(rig, level, thermal);
+      const effectiveDeg = rig.angleDeg + (level.thermal.enabled ? thermal.driftDeg : 0);
+      const rad = MathUtil.degToRad(effectiveDeg);
+      const dx = Math.cos(rad);
+      const dy = Math.sin(rad);
+      const ox = pos.x + dx * 22;
+      const oy = pos.y + dy * 22;
+
+      let closest = null;
+      let hitType = 'bounds';
+      let hitTarget = null;
+
+      // Check rock obstacles
+      for (const obs of level.obstacles) {
+        const hit = MathUtil.rayPolygonIntersect(ox, oy, dx, dy, obs.points);
+        if (hit && (!closest || hit.t < closest.t)) {
+          closest = hit;
+          hitType = 'rock';
+          hitTarget = null;
+        }
+      }
+
+      // Check drifting and calving icebergs
+      for (const berg of icebergSystem.bergs) {
+        const poly = icebergSystem.getWorldPolygon(berg, time);
+        const hit = MathUtil.rayPolygonIntersect(ox, oy, dx, dy, poly);
+        if (hit && (!closest || hit.t < closest.t)) {
+          closest = hit;
+          hitType = 'iceberg';
+          hitTarget = null;
+        }
+      }
+
+      // Check target receptors
+      for (const target of targets) {
+        const hit = MathUtil.rayCircleIntersect(ox, oy, dx, dy, target.x, target.y, target.radius);
+        if (hit && (!closest || hit.t < closest.t)) {
+          closest = hit;
+          hitType = 'target';
+          hitTarget = target;
+        }
+      }
+
+      // Fallback world bounds
+      if (!closest) {
+        closest = MathUtil.rayWorldBounds(ox, oy, dx, dy) || { t: 1200, x: ox + dx * 1200, y: oy + dy * 1200 };
+        hitType = 'bounds';
+      }
+
+      return {
+        rigId: rig.id,
+        laserOn: rig.laserOn,
+        ox,
+        oy,
+        dx,
+        dy,
+        hitX: closest.x,
+        hitY: closest.y,
+        dist: closest.t,
+        hitType,
+        hitTarget
+      };
+    }
+
+    drawBeams(ctx, traces, time) {
+      for (const tr of traces) {
+        if (!tr.laserOn) continue;
+
+        const isTarget = tr.hitType === 'target';
+        const isBlocked = tr.hitType === 'rock' || tr.hitType === 'iceberg';
+        const progress = isTarget && tr.hitTarget ? tr.hitTarget.lockProgress : 0;
+
+        ctx.save();
+        // Outer beam bloom
+        ctx.strokeStyle = isBlocked
+          ? 'rgba(255, 118, 92, 0.28)'
+          : 'rgba(62, 247, 212, 0.28)';
+        ctx.lineWidth = isTarget ? 14 : 10;
+        ctx.lineCap = 'round';
+        ctx.beginPath();
+        ctx.moveTo(tr.ox, tr.oy);
+        ctx.lineTo(tr.hitX, tr.hitY);
+        ctx.stroke();
+
+        // Inner core beam
+        ctx.strokeStyle = isBlocked ? '#ff8e72' : '#96fff0';
+        ctx.lineWidth = isTarget ? 4 : 3;
+        ctx.beginPath();
+        ctx.moveTo(tr.ox, tr.oy);
+        ctx.lineTo(tr.hitX, tr.hitY);
+        ctx.stroke();
+
+        // Straight Laser Viaduct Truss Materialization (when hitting target!)
+        if (isTarget && progress > 0.05) {
+          const nx = -tr.dy;
+          const ny = tr.dx;
+          const halfSpan = 9;
+          const buildDist = tr.dist * MathUtil.clamp(progress, 0, 1);
+          const bx = tr.ox + tr.dx * buildDist;
+          const by = tr.oy + tr.dy * buildDist;
+
+          // Twin viaduct side rails
+          ctx.strokeStyle = `rgba(98, 250, 224, ${(0.35 + 0.55 * progress).toFixed(2)})`;
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          ctx.moveTo(tr.ox + nx * halfSpan, tr.oy + ny * halfSpan);
+          ctx.lineTo(bx + nx * halfSpan, by + ny * halfSpan);
+          ctx.moveTo(tr.ox - nx * halfSpan, tr.oy - ny * halfSpan);
+          ctx.lineTo(bx - nx * halfSpan, by - ny * halfSpan);
+          ctx.stroke();
+
+          // Diagonal truss lattice struts along constructed span
+          const step = 28;
+          ctx.strokeStyle = `rgba(174, 252, 240, ${(0.3 + 0.5 * progress).toFixed(2)})`;
+          ctx.lineWidth = 1.4;
+          ctx.beginPath();
+          for (let d = 12; d + step <= buildDist; d += step) {
+            const p1x = tr.ox + tr.dx * d + nx * halfSpan;
+            const p1y = tr.oy + tr.dy * d + ny * halfSpan;
+            const p2x = tr.ox + tr.dx * (d + step * 0.5) - nx * halfSpan;
+            const p2y = tr.oy + tr.dy * (d + step * 0.5) - ny * halfSpan;
+            const p3x = tr.ox + tr.dx * (d + step) + nx * halfSpan;
+            const p3y = tr.oy + tr.dy * (d + step) + ny * halfSpan;
+            ctx.moveTo(p1x, p1y);
+            ctx.lineTo(p2x, p2y);
+            ctx.lineTo(p3x, p3y);
+          }
+          ctx.stroke();
+        }
+
+        // Impact sparks / interference flare
+        if (isBlocked) {
+          const flareR = 7 + Math.sin(time * 32) * 3;
+          ctx.fillStyle = 'rgba(255, 130, 92, 0.85)';
+          ctx.beginPath();
+          ctx.arc(tr.hitX, tr.hitY, flareR, 0, Math.PI * 2);
+          ctx.fill();
+
+          ctx.strokeStyle = '#ffd59a';
+          ctx.lineWidth = 1.6;
+          for (let i = 0; i < 5; i++) {
+            const sa = time * 10 + i * 1.25;
+            ctx.beginPath();
+            ctx.moveTo(tr.hitX, tr.hitY);
+            ctx.lineTo(tr.hitX + Math.cos(sa) * 16, tr.hitY + Math.sin(sa) * 16);
+            ctx.stroke();
+          }
+        } else if (isTarget) {
+          ctx.fillStyle = '#d8fff8';
+          ctx.beginPath();
+          ctx.arc(tr.hitX, tr.hitY, 6, 0, Math.PI * 2);
+          ctx.fill();
+        }
+
+        ctx.restore();
+      }
+    }
+  }
 })();
