@@ -826,5 +826,111 @@
         ctx.stroke();
       });
     }
+
+    drawObstacles(ctx, level) {
+      for (const obs of level.obstacles) {
+        const pts = obs.points;
+        if (!pts.length) continue;
+
+        // Water foam halo
+        ctx.save();
+        ctx.strokeStyle = 'rgba(150, 226, 250, 0.24)';
+        ctx.lineWidth = 7;
+        ctx.lineJoin = 'round';
+        ctx.beginPath();
+        pts.forEach((p, i) => (i === 0 ? ctx.moveTo(p.x, p.y) : ctx.lineTo(p.x, p.y)));
+        ctx.closePath();
+        ctx.stroke();
+
+        // Basalt rock body
+        const cx = pts.reduce((a, p) => a + p.x, 0) / pts.length;
+        const cy = pts.reduce((a, p) => a + p.y, 0) / pts.length;
+        const rockGrad = ctx.createRadialGradient(cx - 10, cy - 10, 8, cx, cy, 95);
+        rockGrad.addColorStop(0, '#3e5367');
+        rockGrad.addColorStop(0.65, '#243444');
+        rockGrad.addColorStop(1, '#14202b');
+        ctx.fillStyle = rockGrad;
+        ctx.beginPath();
+        pts.forEach((p, i) => (i === 0 ? ctx.moveTo(p.x, p.y) : ctx.lineTo(p.x, p.y)));
+        ctx.closePath();
+        ctx.fill();
+
+        ctx.strokeStyle = '#5f7d99';
+        ctx.lineWidth = 2;
+        ctx.stroke();
+
+        // Snow ridge accent inside sea-stack
+        ctx.fillStyle = 'rgba(218, 240, 252, 0.25)';
+        ctx.beginPath();
+        pts.forEach((p, i) => {
+          const ix = MathUtil.lerp(p.x, cx, 0.42);
+          const iy = MathUtil.lerp(p.y, cy - 4, 0.42);
+          if (i === 0) ctx.moveTo(ix, iy);
+          else ctx.lineTo(ix, iy);
+        });
+        ctx.closePath();
+        ctx.fill();
+        ctx.restore();
+      }
+    }
+
+    drawTargets(ctx, targets, time) {
+      for (const t of targets) {
+        ctx.save();
+        // Anchored pier platform connecting target to east cliff
+        ctx.fillStyle = '#25394d';
+        ctx.strokeStyle = '#4e7396';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.roundRect(t.x - 10, t.y - 26, 78, 52, 8);
+        ctx.fill();
+        ctx.stroke();
+
+        // Outer receptor ring
+        const pulse = t.isLit ? 1 + 0.08 * Math.sin(time * 12) : 1;
+        ctx.beginPath();
+        ctx.arc(t.x, t.y, t.radius * pulse, 0, Math.PI * 2);
+        ctx.fillStyle = t.isLit ? 'rgba(62, 247, 212, 0.22)' : 'rgba(15, 36, 56, 0.9)';
+        ctx.fill();
+        ctx.lineWidth = 2.5;
+        ctx.strokeStyle = t.isLit ? '#3ef7d4' : '#f2bc52';
+        ctx.stroke();
+
+        // Lock progress arc
+        if (t.lockProgress > 0.01) {
+          ctx.beginPath();
+          ctx.arc(
+            t.x,
+            t.y,
+            t.radius + 6,
+            -Math.PI / 2,
+            -Math.PI / 2 + Math.PI * 2 * MathUtil.clamp(t.lockProgress, 0, 1)
+          );
+          ctx.strokeStyle = t.lockProgress >= 0.99 ? '#4bf5a8' : '#3ef7d4';
+          ctx.lineWidth = 4;
+          ctx.stroke();
+        }
+
+        // Inner crystal core
+        ctx.beginPath();
+        for (let i = 0; i < 6; i++) {
+          const a = (i / 6) * Math.PI * 2 + time * (t.isLit ? 1.8 : 0.35);
+          const rx = t.x + Math.cos(a) * 10;
+          const ry = t.y + Math.sin(a) * 10;
+          if (i === 0) ctx.moveTo(rx, ry);
+          else ctx.lineTo(rx, ry);
+        }
+        ctx.closePath();
+        ctx.fillStyle = t.isLit ? '#aefcf0' : '#f2bc52';
+        ctx.fill();
+
+        // Label
+        ctx.font = '600 11px ui-monospace, Consolas, monospace';
+        ctx.fillStyle = t.isLit ? '#aefcf0' : '#d6eaf8';
+        ctx.textAlign = 'center';
+        ctx.fillText(t.label, t.x + 14, t.y - t.radius - 12);
+        ctx.restore();
+      }
+    }
   }
 })();
