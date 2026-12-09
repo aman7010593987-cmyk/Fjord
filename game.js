@@ -612,5 +612,55 @@
       ctx.fillStyle = shelfGrad;
       ctx.fillRect(0, 144, WORLD_W, 18);
     }
+
+    drawWater(ctx, time, ripples) {
+      const waterGrad = ctx.createLinearGradient(0, 158, 0, WORLD_H);
+      waterGrad.addColorStop(0, '#0c354c');
+      waterGrad.addColorStop(0.45, '#092a3d');
+      waterGrad.addColorStop(1, '#061c2a');
+      ctx.fillStyle = waterGrad;
+      ctx.fillRect(0, 158, WORLD_W, WORLD_H - 158);
+
+      // Subtle vertical fjord current lanes
+      ctx.save();
+      for (let lane = 0; lane < 18; lane++) {
+        const lx = 180 + lane * 48 + Math.sin(time * 0.4 + lane) * 6;
+        const speed = 28 + (lane % 3) * 10;
+        for (let k = 0; k < 5; k++) {
+          const ly = 168 + ((k * 118 + time * speed + lane * 47) % (WORLD_H - 170));
+          const len = 24 + ((lane + k) % 3) * 16;
+          ctx.strokeStyle = 'rgba(130, 215, 240, 0.08)';
+          ctx.lineWidth = 1.6;
+          ctx.beginPath();
+          ctx.moveTo(lx, ly);
+          ctx.lineTo(lx + Math.sin(ly * 0.03) * 4, ly + len);
+          ctx.stroke();
+        }
+      }
+
+      // Horizontal wave crest glints
+      for (let i = 0; i < 24; i++) {
+        const wx = 175 + ((i * 139 + time * 11) % 830);
+        const wy = 175 + ((i * 83) % 500);
+        const shimmer = 0.05 + 0.07 * Math.sin(time * 2.1 + i);
+        ctx.strokeStyle = `rgba(176, 238, 255, ${shimmer.toFixed(3)})`;
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.moveTo(wx, wy);
+        ctx.quadraticCurveTo(wx + 16, wy - 3, wx + 32, wy);
+        ctx.stroke();
+      }
+
+      // Expanding calving & iceberg wake ripples
+      for (const r of ripples) {
+        const alpha = Math.max(0, 1 - r.age / r.life) * 0.45;
+        ctx.strokeStyle = `rgba(176, 242, 255, ${alpha.toFixed(3)})`;
+        ctx.lineWidth = 1.8;
+        ctx.beginPath();
+        ctx.ellipse(r.x, r.y, r.radius, r.radius * 0.55, 0, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
   }
 })();
