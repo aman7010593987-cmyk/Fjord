@@ -1371,4 +1371,308 @@
       }
     }
   }
+
+  // === Main Game Simulation Controller ===
+  class FjordGame {
+    constructor() {
+      this.canvas = document.getElementById('fjord-canvas');
+      this.ctx = this.canvas.getContext('2d');
+      this.audio = new AudioEngine();
+      this.storage = new StorageManager(LEVELS.length);
+      this.renderer = new FjordRenderer();
+      this.icebergs = new IcebergSystem();
+      this.optics = new OpticsSystem();
+
+      this.audio.setMuted(this.storage.data.muted);
+
+      this.state = 'menu'; // 'menu' | 'playing' | 'paused' | 'victory' | 'gameover'
+      this.currentLevelIndex = Math.max(0, this.storage.data.unlockedLevel - 1);
+      this.level = LEVELS[this.currentLevelIndex];
+
+      this.rigs = [];
+      this.targets = [];
+      this.traces = [];
+      this.activeRigId = 1;
+      this.timeRemaining = this.level.timeLimit;
+      this.elapsed = 0;
+      this.worldTime = 0;
+      this.integrity = 100;
+      this.obstructionSeconds = 0;
+      this.score = 0;
+
+      this.ripples = [];
+      this.snowflakes = [];
+      this.shakeTimer = 0;
+      this.shakeIntensity = 0;
+
+      this.keys = new Set();
+      this.holdAction = null;
+      this.pointerDragMode = null; // null | 'aim' | 'rail'
+
+      this.cacheDom();
+      this.loadLevel(this.currentLevelIndex, false);
+      this.lastFrameAt = performance.now();
+      requestAnimationFrame((ts) => this.loop(ts));
+    }
+
+    cacheDom() {
+      this.dom = {
+        hudLevelBadge: document.getElementById('hud-level-badge'),
+        hudLevelName: document.getElementById('hud-level-name'),
+        hudScore: document.getElementById('hud-score'),
+        hudTimer: document.getElementById('hud-timer'),
+        hudTemp: document.getElementById('hud-temp'),
+        hudTempPhase: document.getElementById('hud-temp-phase'),
+        hudTempBar: document.getElementById('hud-temp-bar'),
+        hudIntegrity: document.getElementById('hud-integrity'),
+        hudIntegrityBar: document.getElementById('hud-integrity-bar'),
+        hudLock: document.getElementById('hud-lock'),
+        hudLockBar: document.getElementById('hud-lock-bar'),
+        hudHint: document.getElementById('hud-hint'),
+        hudAngle: document.getElementById('hud-angle'),
+        hudElevation: document.getElementById('hud-elevation'),
+        rigSelector: document.getElementById('rig-selector'),
+        btnFireLaser: document.getElementById('btn-fire-laser'),
+        btnMute: document.getElementById('btn-mute'),
+        btnRestart: document.getElementById('btn-restart'),
+        btnPause: document.getElementById('btn-pause'),
+        ctrlSlideUp: document.getElementById('ctrl-slide-up'),
+        ctrlSlideDown: document.getElementById('ctrl-slide-down'),
+        ctrlRotCcw: document.getElementById('ctrl-rot-ccw'),
+        ctrlRotCw: document.getElementById('ctrl-rot-cw'),
+        srAnnouncer: document.getElementById('sr-announcer'),
+
+        dialogMenu: document.getElementById('dialog-menu'),
+        dialogLevels: document.getElementById('dialog-levels'),
+        dialogManual: document.getElementById('dialog-manual'),
+        dialogPause: document.getElementById('dialog-pause'),
+        dialogVictory: document.getElementById('dialog-victory'),
+        dialogGameover: document.getElementById('dialog-gameover'),
+
+        menuProgressSummary: document.getElementById('menu-progress-summary'),
+        menuPlayBtn: document.getElementById('menu-play-btn'),
+        menuLevelsBtn: document.getElementById('menu-levels-btn'),
+        menuManualBtn: document.getElementById('menu-manual-btn'),
+        menuAudioBtn: document.getElementById('menu-audio-btn'),
+        levelGrid: document.getElementById('level-grid'),
+        levelsBackBtn: document.getElementById('levels-back-btn'),
+        manualBackBtn: document.getElementById('manual-back-btn'),
+        pauseSectorLabel: document.getElementById('pause-sector-label'),
+        pauseResumeBtn: document.getElementById('pause-resume-btn'),
+        pauseRestartBtn: document.getElementById('pause-restart-btn'),
+        pauseLevelsBtn: document.getElementById('pause-levels-btn'),
+        pauseMenuBtn: document.getElementById('pause-menu-btn'),
+        victoryTitle: document.getElementById('victory-title'),
+        victoryStars: document.getElementById('victory-stars'),
+        vicBase: document.getElementById('vic-base'),
+        vicTime: document.getElementById('vic-time'),
+        vicPrecision: document.getElementById('vic-precision'),
+        vicTotal: document.getElementById('vic-total'),
+        victoryMessage: document.getElementById('victory-message'),
+        victoryNextBtn: document.getElementById('victory-next-btn'),
+        victoryReplayBtn: document.getElementById('victory-replay-btn'),
+        victoryLevelsBtn: document.getElementById('victory-levels-btn'),
+        gameoverReason: document.getElementById('gameover-reason'),
+        gameoverRetryBtn: document.getElementById('gameover-retry-btn'),
+        gameoverLevelsBtn: document.getElementById('gameover-levels-btn'),
+        gameoverMenuBtn: document.getElementById('gameover-menu-btn')
+      };
+    }
+
+    announce(text) {
+      if (this.dom.srAnnouncer) {
+        this.dom.srAnnouncer.textContent = text;
+      }
+    }
+
+    loadLevel(index, startPlaying = true) {
+      this.currentLevelIndex = MathUtil.clamp(index, 0, LEVELS.length - 1);
+      this.level = LEVELS[this.currentLevelIndex];
+      this.timeRemaining = this.level.timeLimit;
+      this.elapsed = 0;
+      this.integrity = 100;
+      this.obstructionSeconds = 0;
+      this.score = 0;
+      this.ripples = [];
+      this.shakeTimer = 0;
+
+      this.rigs = this.level.rigs.map((r) => ({
+        ...r,
+        railT: r.startT,
+        angleDeg: r.startAngle,
+        laserOn: false
+      }));
+      this.targets = this.level.targets.map((t) => ({
+        ...t,
+        lockProgress: 0,
+        isLit: false
+      }));
+      this.activeRigId = this.rigs[0].id;
+      this.icebergs.init(this.level);
+
+      if (startPlaying) {
+        this.state = 'playing';
+      }
+    }
+
+    getActiveRig() {
+      return this.rigs.find((r) => r.id === this.activeRigId) || this.rigs[0];
+    }
+
+    spawnRipple(x, y, maxR = 34) {
+      this.ripples.push({ x, y, radius: 6, maxR, age: 0, life: 1.4 });
+      if (this.ripples.length > 36) this.ripples.shift();
+    }
+
+    update(dt) {
+      this.worldTime += dt;
+
+      for (let i = this.ripples.length - 1; i >= 0; i--) {
+        const rp = this.ripples[i];
+        rp.age += dt;
+        rp.radius = MathUtil.lerp(6, rp.maxR, rp.age / rp.life);
+        if (rp.age >= rp.life) this.ripples.splice(i, 1);
+      }
+
+      if (this.shakeTimer > 0) {
+        this.shakeTimer = Math.max(0, this.shakeTimer - dt);
+      }
+
+      if (this.state !== 'playing') return;
+
+      this.elapsed += dt;
+      this.timeRemaining = Math.max(0, this.timeRemaining - dt);
+      if (this.timeRemaining <= 0) {
+        this.triggerGameOver('Survey window closed before the laser viaduct stabilized.');
+        return;
+      }
+
+      if (typeof this.applyContinuousInputs === 'function') {
+        this.applyContinuousInputs(dt);
+      }
+
+      const thermal = this.renderer.computeThermalState(this.level, this.elapsed);
+
+      this.icebergs.update(
+        dt,
+        this.level,
+        this.worldTime,
+        (cx, cy) => {
+          this.audio.playCalving();
+          this.spawnRipple(cx, cy, 48);
+          this.shakeTimer = 0.32;
+          this.shakeIntensity = 4.5;
+        },
+        (wx, wy) => this.spawnRipple(wx, wy, 20)
+      );
+
+      // Trace laser beams for all rigs
+      this.traces = this.rigs.map((rig) =>
+        this.optics.traceRigBeam(rig, this.renderer, this.level, thermal, this.icebergs, this.targets, this.worldTime)
+      );
+
+      // Update target lock states and optics integrity
+      for (const target of this.targets) {
+        target.isLit = false;
+      }
+
+      let blockedCount = 0;
+      for (const tr of this.traces) {
+        if (!tr.laserOn) continue;
+        if (tr.hitType === 'target' && tr.hitTarget) {
+          tr.hitTarget.isLit = true;
+        } else if (tr.hitType === 'rock' || tr.hitType === 'iceberg') {
+          blockedCount += 1;
+        }
+      }
+
+      if (blockedCount > 0) {
+        this.obstructionSeconds += dt * blockedCount;
+        this.integrity = Math.max(0, this.integrity - dt * 15 * blockedCount);
+        this.audio.playShatter();
+        if (this.integrity <= 0) {
+          this.triggerGameOver('Optics shattered from prolonged laser impact on icebergs or basalt.');
+          return;
+        }
+      } else {
+        this.integrity = Math.min(100, this.integrity + dt * 9);
+      }
+
+      let lockedCount = 0;
+      for (const target of this.targets) {
+        if (target.isLit) {
+          target.lockProgress = Math.min(1, target.lockProgress + dt / this.level.lockDuration);
+          if (target.lockProgress < 1) {
+            this.audio.playLockPulse(target.lockProgress);
+          }
+        } else {
+          target.lockProgress = Math.max(0, target.lockProgress - dt * 0.85);
+        }
+        if (target.lockProgress >= 1) {
+          lockedCount += 1;
+        }
+      }
+
+      if (lockedCount === this.targets.length && this.targets.length > 0) {
+        this.triggerVictory();
+      }
+    }
+
+    triggerVictory() {
+      this.state = 'victory';
+      this.audio.playVictory();
+      if (typeof this.handleVictory === 'function') {
+        this.handleVictory();
+      }
+    }
+
+    triggerGameOver(reason) {
+      this.state = 'gameover';
+      this.audio.playGameOver();
+      if (typeof this.handleGameOver === 'function') {
+        this.handleGameOver(reason);
+      }
+    }
+
+    render() {
+      const ctx = this.ctx;
+      const thermal = this.renderer.computeThermalState(this.level, this.elapsed);
+
+      ctx.save();
+      if (this.shakeTimer > 0) {
+        const mag = this.shakeIntensity * (this.shakeTimer / 0.32);
+        ctx.translate((Math.random() * 2 - 1) * mag, (Math.random() * 2 - 1) * mag);
+      }
+
+      this.renderer.drawBackdrop(ctx, this.worldTime, thermal.tempC);
+      this.renderer.drawWater(ctx, this.worldTime, this.ripples);
+      this.renderer.drawShorelinesAndFloes(ctx, this.level, thermal);
+      this.renderer.drawObstacles(ctx, this.level);
+      this.icebergs.draw(ctx, this.worldTime);
+      this.renderer.drawTargets(ctx, this.targets, this.worldTime);
+
+      const traces = this.rigs.map((rig) =>
+        this.optics.traceRigBeam(rig, this.renderer, this.level, thermal, this.icebergs, this.targets, this.worldTime)
+      );
+      this.optics.drawBeams(ctx, traces, this.worldTime);
+      this.renderer.drawRigs(ctx, this.rigs, this.activeRigId, this.level, thermal, this.worldTime);
+
+      ctx.restore();
+    }
+
+    loop(ts) {
+      const dt = Math.min(0.05, Math.max(0.001, (ts - this.lastFrameAt) / 1000));
+      this.lastFrameAt = ts;
+      this.update(dt);
+      this.render();
+      if (typeof this.syncHud === 'function') {
+        this.syncHud();
+      }
+      requestAnimationFrame((nextTs) => this.loop(nextTs));
+    }
+  }
+
+  window.addEventListener('DOMContentLoaded', () => {
+    window.__fjordGame = new FjordGame();
+  });
 })();
