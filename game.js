@@ -209,4 +209,99 @@
       this.save();
     }
   }
+
+  // === Geometry & Raycasting Utilities ===
+  const MathUtil = {
+    clamp(val, min, max) {
+      return Math.max(min, Math.min(max, val));
+    },
+
+    lerp(a, b, t) {
+      return a + (b - a) * t;
+    },
+
+    degToRad(deg) {
+      return (deg * Math.PI) / 180;
+    },
+
+    radToDeg(rad) {
+      return (rad * 180) / Math.PI;
+    },
+
+    wrapAngleDeg(deg) {
+      let a = ((deg + 180) % 360 + 360) % 360 - 180;
+      return a === -180 ? 180 : a;
+    },
+
+    formatTime(seconds) {
+      const s = Math.max(0, Math.ceil(seconds));
+      const m = Math.floor(s / 60);
+      const rem = s % 60;
+      return `${String(m).padStart(2, '0')}:${String(rem).padStart(2, '0')}`;
+    },
+
+    raySegmentIntersect(ox, oy, dx, dy, x1, y1, x2, y2) {
+      const sx = x2 - x1;
+      const sy = y2 - y1;
+      const denom = dx * sy - dy * sx;
+      if (Math.abs(denom) < 1e-8) return null;
+      const qpx = x1 - ox;
+      const qpy = y1 - oy;
+      const t = (qpx * sy - qpy * sx) / denom;
+      const u = (qpx * dy - qpy * dx) / denom;
+      if (t >= 0.5 && u >= 0 && u <= 1) {
+        const len = Math.hypot(sx, sy) || 1;
+        let nx = -sy / len;
+        let ny = sx / len;
+        if (nx * dx + ny * dy > 0) {
+          nx = -nx;
+          ny = -ny;
+        }
+        return { t, x: ox + dx * t, y: oy + dy * t, nx, ny };
+      }
+      return null;
+    },
+
+    rayPolygonIntersect(ox, oy, dx, dy, points) {
+      let best = null;
+      for (let i = 0; i < points.length; i++) {
+        const a = points[i];
+        const b = points[(i + 1) % points.length];
+        const hit = this.raySegmentIntersect(ox, oy, dx, dy, a.x, a.y, b.x, b.y);
+        if (hit && (!best || hit.t < best.t)) {
+          best = hit;
+        }
+      }
+      return best;
+    },
+
+    rayCircleIntersect(ox, oy, dx, dy, cx, cy, r) {
+      const fx = ox - cx;
+      const fy = oy - cy;
+      const a = dx * dx + dy * dy;
+      const b = 2 * (fx * dx + fy * dy);
+      const c = fx * fx + fy * fy - r * r;
+      const disc = b * b - 4 * a * c;
+      if (disc < 0) return null;
+      const sqrtD = Math.sqrt(disc);
+      const t1 = (-b - sqrtD) / (2 * a);
+      const t2 = (-b + sqrtD) / (2 * a);
+      const t = t1 >= 0.5 ? t1 : (t2 >= 0.5 ? t2 : -1);
+      if (t < 0) return null;
+      const hx = ox + dx * t;
+      const hy = oy + dy * t;
+      const len = Math.hypot(hx - cx, hy - cy) || 1;
+      return { t, x: hx, y: hy, nx: (hx - cx) / len, ny: (hy - cy) / len };
+    },
+
+    rayWorldBounds(ox, oy, dx, dy) {
+      const bounds = [
+        { x: 0, y: 0 },
+        { x: WORLD_W, y: 0 },
+        { x: WORLD_W, y: WORLD_H },
+        { x: 0, y: WORLD_H }
+      ];
+      return this.rayPolygonIntersect(ox, oy, dx, dy, bounds);
+    }
+  };
 })();
