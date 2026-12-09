@@ -662,5 +662,169 @@
       }
       ctx.restore();
     }
+
+    computeThermalState(level, elapsed) {
+      const th = level.thermal;
+      if (!th.enabled) {
+        return {
+          tempC: th.baseTemp,
+          expansion: 0,
+          dx: 0,
+          dy: 0,
+          driftDeg: 0,
+          norm: 0.35,
+          phaseLabel: 'STABLE'
+        };
+      }
+      const angle = (elapsed / th.period) * Math.PI * 2;
+      const wave = Math.sin(angle); // -1 = deep freeze, +1 = thaw
+      const slope = Math.cos(angle);
+      const expansion = -wave; // +1 = expanded (freeze), -1 = contracted (thaw)
+      const tempC = MathUtil.lerp(th.minTemp, th.maxTemp, (wave + 1) * 0.5);
+      let phaseLabel = wave < 0 ? 'PEAK FREEZE' : 'PEAK THAW';
+      if (slope < -0.2) phaseLabel = 'FREEZING · EXPAND';
+      else if (slope > 0.2) phaseLabel = 'THAWING · CONTRACT';
+      return {
+        tempC,
+        expansion,
+        dx: expansion * th.ampX,
+        dy: expansion * th.ampY,
+        driftDeg: wave * th.driftDeg,
+        norm: (wave + 1) * 0.5,
+        phaseLabel
+      };
+    }
+
+    getFloeRect(floe, thermal) {
+      const shiftX = thermal.dx * floe.expandAxisX;
+      const shiftY = thermal.dy * floe.expandAxisY;
+      return {
+        x: floe.x,
+        y: floe.y + shiftY * 0.45,
+        w: Math.max(120, floe.w + shiftX),
+        h: Math.max(130, floe.h + thermal.expansion * 12),
+        rigOffsetX: shiftX,
+        rigOffsetY: shiftY
+      };
+    }
+
+    drawShorelinesAndFloes(ctx, level, thermal) {
+      // Western glacier wall
+      const westGrad = ctx.createLinearGradient(0, 155, 115, 155);
+      westGrad.addColorStop(0, '#10293e');
+      westGrad.addColorStop(0.75, '#1b415e');
+      westGrad.addColorStop(1, '#2b6186');
+      ctx.fillStyle = westGrad;
+      ctx.beginPath();
+      ctx.moveTo(0, 156);
+      ctx.lineTo(108, 156);
+      ctx.lineTo(96, 260);
+      ctx.lineTo(114, 370);
+      ctx.lineTo(98, 490);
+      ctx.lineTo(110, 620);
+      ctx.lineTo(94, WORLD_H);
+      ctx.lineTo(0, WORLD_H);
+      ctx.closePath();
+      ctx.fill();
+
+      // Eastern basalt cliff shore
+      const eastGrad = ctx.createLinearGradient(1045, 155, WORLD_W, 155);
+      eastGrad.addColorStop(0, '#1d2d3d');
+      eastGrad.addColorStop(0.3, '#142230');
+      eastGrad.addColorStop(1, '#0b1520');
+      ctx.fillStyle = eastGrad;
+      ctx.beginPath();
+      ctx.moveTo(WORLD_W, 156);
+      ctx.lineTo(1058, 156);
+      ctx.lineTo(1042, 235);
+      ctx.lineTo(1062, 345);
+      ctx.lineTo(1038, 455);
+      ctx.lineTo(1056, 565);
+      ctx.lineTo(1040, WORLD_H);
+      ctx.lineTo(WORLD_W, WORLD_H);
+      ctx.closePath();
+      ctx.fill();
+
+      // Highlight rock cliff rim on East shore
+      ctx.strokeStyle = 'rgba(130, 195, 225, 0.28)';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(1058, 156);
+      ctx.lineTo(1042, 235);
+      ctx.lineTo(1062, 345);
+      ctx.lineTo(1038, 455);
+      ctx.lineTo(1056, 565);
+      ctx.lineTo(1040, WORLD_H);
+      ctx.stroke();
+
+      // Floating Glacier Floes carrying Theodolite Rigs
+      level.floes.forEach((floe, idx) => {
+        const rect = this.getFloeRect(floe, thermal);
+        const x0 = rect.x;
+        const y0 = rect.y;
+        const x1 = rect.x + rect.w;
+        const y1 = rect.y + rect.h;
+        const poly = [
+          { x: x0 + 8, y: y0 + 10 },
+          { x: x1 - 14, y: y0 },
+          { x: x1, y: y0 + 28 },
+          { x: x1 - 6, y: y0 + rect.h * 0.5 },
+          { x: x1, y: y1 - 24 },
+          { x: x1 - 16, y: y1 },
+          { x: x0 + 10, y: y1 - 8 }
+        ];
+
+        // Subsurface glacial shelf shadow
+        ctx.fillStyle = 'rgba(54, 156, 196, 0.2)';
+        ctx.beginPath();
+        poly.forEach((p, i) => (i === 0 ? ctx.moveTo(p.x + 8, p.y + 8) : ctx.lineTo(p.x + 8, p.y + 8)));
+        ctx.closePath();
+        ctx.fill();
+
+        // Main crystalline glacier surface
+        const floeGrad = ctx.createLinearGradient(x0, y0, x1, y1);
+        floeGrad.addColorStop(0, '#c2ebfa');
+        floeGrad.addColorStop(0.55, '#96d3ec');
+        floeGrad.addColorStop(1, '#68adc9');
+        ctx.fillStyle = floeGrad;
+        ctx.beginPath();
+        poly.forEach((p, i) => (i === 0 ? ctx.moveTo(p.x, p.y) : ctx.lineTo(p.x, p.y)));
+        ctx.closePath();
+        ctx.fill();
+
+        // Thermal stress outline (cyan frost on freeze, warm amber on thaw)
+        if (level.thermal.enabled) {
+          ctx.strokeStyle = thermal.expansion >= 0
+            ? `rgba(158, 240, 255, ${(0.45 + 0.4 * thermal.expansion).toFixed(2)})`
+            : `rgba(255, 166, 92, ${(0.45 + 0.4 * -thermal.expansion).toFixed(2)})`;
+          ctx.lineWidth = 3;
+        } else {
+          ctx.strokeStyle = 'rgba(215, 246, 255, 0.65)';
+          ctx.lineWidth = 2;
+        }
+        ctx.stroke();
+
+        // Crevasse facet lines
+        ctx.strokeStyle = 'rgba(22, 74, 104, 0.28)';
+        ctx.lineWidth = 1.4;
+        ctx.beginPath();
+        ctx.moveTo(x0 + 26, y0 + rect.h * 0.26);
+        ctx.lineTo(x0 + rect.w * 0.62, y0 + rect.h * 0.34);
+        ctx.lineTo(x0 + rect.w * 0.48, y0 + rect.h * 0.56);
+        ctx.moveTo(x0 + 34, y0 + rect.h * 0.72);
+        ctx.lineTo(x0 + rect.w * 0.7, y0 + rect.h * 0.64);
+        ctx.stroke();
+
+        // Floe tether struts to West shore
+        ctx.strokeStyle = 'rgba(130, 190, 215, 0.4)';
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.moveTo(96, y0 + 28 + idx * 4);
+        ctx.lineTo(x0 + 18, y0 + 28);
+        ctx.moveTo(96, y1 - 28);
+        ctx.lineTo(x0 + 18, y1 - 28);
+        ctx.stroke();
+      });
+    }
   }
 })();
