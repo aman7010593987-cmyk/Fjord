@@ -1410,9 +1410,128 @@
       this.pointerDragMode = null; // null | 'aim' | 'rail'
 
       this.cacheDom();
+      this.bindKeyboard();
       this.loadLevel(this.currentLevelIndex, false);
       this.lastFrameAt = performance.now();
       requestAnimationFrame((ts) => this.loop(ts));
+    }
+
+    bindKeyboard() {
+      window.addEventListener('keydown', (e) => {
+        if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', ' '].includes(e.key) && this.state === 'playing') {
+          e.preventDefault();
+        }
+        if (e.key === 'Tab' && this.state === 'playing') {
+          e.preventDefault();
+          if (!e.repeat) this.cycleRig();
+          return;
+        }
+        if (e.repeat) {
+          this.keys.add(e.key.toLowerCase());
+          return;
+        }
+
+        const k = e.key.toLowerCase();
+        this.keys.add(k);
+
+        if (k === 'p' || e.key === 'Escape') {
+          if (this.state === 'playing' && typeof this.pauseGame === 'function') {
+            this.pauseGame();
+          } else if (this.state === 'paused' && typeof this.resumeGame === 'function') {
+            this.resumeGame();
+          }
+          return;
+        }
+
+        if (this.state !== 'playing') return;
+
+        if (k === ' ' || k === 'f') {
+          this.toggleActiveLaser();
+        } else if (k === '1') {
+          this.selectRig(1);
+        } else if (k === '2') {
+          this.selectRig(2);
+        } else if (k === 'r') {
+          this.restartCurrentLevel();
+        }
+      });
+
+      window.addEventListener('keyup', (e) => {
+        this.keys.delete(e.key.toLowerCase());
+      });
+
+      window.addEventListener('blur', () => {
+        this.keys.clear();
+        this.holdAction = null;
+      });
+    }
+
+    selectRig(rigId) {
+      const exists = this.rigs.some((r) => r.id === rigId);
+      if (!exists) return;
+      this.activeRigId = rigId;
+      this.audio.playClick();
+      this.announce(`Selected ${this.getActiveRig().label}`);
+    }
+
+    cycleRig() {
+      if (this.rigs.length < 2) return;
+      const idx = this.rigs.findIndex((r) => r.id === this.activeRigId);
+      const next = this.rigs[(idx + 1) % this.rigs.length];
+      this.selectRig(next.id);
+    }
+
+    toggleActiveLaser() {
+      const rig = this.getActiveRig();
+      rig.laserOn = !rig.laserOn;
+      this.audio.playLaserToggle(rig.laserOn);
+      this.announce(`${rig.label} laser ${rig.laserOn ? 'activated' : 'deactivated'}`);
+    }
+
+    restartCurrentLevel() {
+      this.audio.playClick();
+      this.loadLevel(this.currentLevelIndex, true);
+      if (typeof this.closeAllDialogs === 'function') {
+        this.closeAllDialogs();
+      }
+      if (typeof this.rebuildRigSelector === 'function') {
+        this.rebuildRigSelector();
+      }
+      this.announce(`Restarted Sector ${this.level.number}: ${this.level.name}`);
+    }
+
+    applyContinuousInputs(dt) {
+      const rig = this.getActiveRig();
+      let moved = false;
+
+      if (this.keys.has('w') || this.keys.has('arrowup') || this.holdAction === 'up') {
+        rig.railT = MathUtil.clamp(rig.railT - dt * 0.58, 0, 1);
+        moved = true;
+      }
+      if (this.keys.has('s') || this.keys.has('arrowdown') || this.holdAction === 'down') {
+        rig.railT = MathUtil.clamp(rig.railT + dt * 0.58, 0, 1);
+        moved = true;
+      }
+      if (this.keys.has('a') || this.keys.has('arrowleft') || this.holdAction === 'ccw') {
+        rig.angleDeg = MathUtil.clamp(rig.angleDeg - dt * 36, rig.minAngle, rig.maxAngle);
+        moved = true;
+      }
+      if (this.keys.has('d') || this.keys.has('arrowright') || this.holdAction === 'cw') {
+        rig.angleDeg = MathUtil.clamp(rig.angleDeg + dt * 36, rig.minAngle, rig.maxAngle);
+        moved = true;
+      }
+      if (this.keys.has('q')) {
+        rig.angleDeg = MathUtil.clamp(rig.angleDeg - dt * 10, rig.minAngle, rig.maxAngle);
+        moved = true;
+      }
+      if (this.keys.has('e')) {
+        rig.angleDeg = MathUtil.clamp(rig.angleDeg + dt * 10, rig.minAngle, rig.maxAngle);
+        moved = true;
+      }
+
+      if (moved) {
+        this.audio.playRatchet();
+      }
     }
 
     cacheDom() {
