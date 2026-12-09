@@ -99,5 +99,131 @@
 
     <div id="sr-announcer" class="visually-hidden" aria-live="polite" aria-atomic="true"></div>
   </main>
+
+  <!-- Main Menu Dialog -->
+  <dialog id="dialog-menu" class="survey-dialog survey-dialog--hero" aria-labelledby="menu-title" closedby="none">
+    <div class="dialog-panel">
+      <div class="dialog-badge">ARCTIC SURVEY DIVISION // SECTOR G0966</div>
+      <h1 id="menu-title" class="dialog-title">G0966: FJORD THEODOLITE</h1>
+      <p class="dialog-subtitle">
+        Operate glacier-floe theodolite rigs across treacherous Nordic channels. Align precision transit scopes,
+        counter thermal expansion cycles, dodge calving icebergs, and bridge the chasms with straight laser viaducts.
+      </p>
+      <div class="menu-summary" id="menu-progress-summary">Sectors Unlocked: 1 / 5 &bull; Campaign Score: 0</div>
+      <div class="dialog-actions dialog-actions--stack">
+        <button id="menu-play-btn" type="button" class="btn btn--primary" autofocus>Launch Survey</button>
+        <button id="menu-levels-btn" type="button" class="btn btn--secondary">Select Sector (1–5)</button>
+        <button id="menu-manual-btn" type="button" class="btn btn--ghost">Controls &amp; Field Manual</button>
+        <button id="menu-audio-btn" type="button" class="btn btn--ghost">Audio: Enabled</button>
+      </div>
+    </div>
+  </dialog>
+
+  <!-- Level Select Dialog -->
+  <dialog id="dialog-levels" class="survey-dialog survey-dialog--wide" aria-labelledby="levels-title">
+    <div class="dialog-panel">
+      <div class="dialog-header-row">
+        <div>
+          <div class="dialog-badge">FJORD OPERATIONS MAP</div>
+          <h1 id="levels-title" class="dialog-title dialog-title--sm">Select Survey Sector</h1>
+        </div>
+        <button id="levels-back-btn" type="button" class="btn btn--ghost">Back</button>
+      </div>
+      <div id="level-grid" class="level-grid" role="list"></div>
+    </div>
+  </dialog>
+
+  <!-- Field Manual / Controls Dialog -->
+  <dialog id="dialog-manual" class="survey-dialog survey-dialog--wide" aria-labelledby="manual-title">
+    <div class="dialog-panel">
+      <div class="dialog-header-row">
+        <div>
+          <div class="dialog-badge">INSTRUMENT BRIEFING</div>
+          <h1 id="manual-title" class="dialog-title dialog-title--sm">Controls &amp; Hazards</h1>
+        </div>
+        <button id="manual-back-btn" type="button" class="btn btn--ghost" autofocus>Close</button>
+      </div>
+      <div class="manual-grid">
+        <section class="manual-card">
+          <h2>Mouse &amp; Touch</h2>
+          <ul>
+            <li><strong>Aim Scope:</strong> Move or drag on the fjord canvas toward your target receptor.</li>
+            <li><strong>Select Rig:</strong> Click directly on Rig 1 or Rig 2 (or use the bottom dock pills).</li>
+            <li><strong>Slide Along Rail:</strong> Drag a rig base vertically or use the dock <code>▲ / ▼ Rail</code> buttons.</li>
+            <li><strong>Fire Viaduct Laser:</strong> Click <code>FIRE LASER</code> or right-click / double-click canvas.</li>
+          </ul>
+        </section>
+        <section class="manual-card">
+          <h2>Keyboard Shortcuts</h2>
+          <ul>
+            <li><kbd>A</kbd> / <kbd>D</kbd> or <kbd>←</kbd> / <kbd>→</kbd> — Rotate transit scope</li>
+            <li><kbd>Q</kbd> / <kbd>E</kbd> — Fine vernier micro-aim</li>
+            <li><kbd>W</kbd> / <kbd>S</kbd> or <kbd>↑</kbd> / <kbd>↓</kbd> — Slide rig along glacier rail</li>
+            <li><kbd>Space</kbd> or <kbd>F</kbd> — Toggle laser beam ON / OFF</li>
+            <li><kbd>1</kbd>, <kbd>2</kbd> or <kbd>Tab</kbd> — Switch active rig</li>
+            <li><kbd>P</kbd> / <kbd>Esc</kbd> — Pause &bull; <kbd>R</kbd> — Instant Restart</li>
+          </ul>
+        </section>
+        <section class="manual-card manual-card--full">
+          <h2>Fjord Mechanics</h2>
+          <p>
+            <strong>Viaduct Lock:</strong> Keep unobstructed laser beams centered on every target receptor simultaneously until Lock reaches 100%.
+            <strong>Temperature Shift:</strong> Freeze cycles expand glacier floes inward; Thaw cycles contract them outward and add slight optical drift.
+            <strong>Calving Icebergs:</strong> Watch for frost-crack warnings at calving cliffs. Prolonged laser impact on icebergs or basalt cliffs drains Optics Integrity.
+          </p>
+        </section>
+      </div>
+    </div>
+  </dialog>
+
+  <!-- Pause Dialog -->
+  <dialog id="dialog-pause" class="survey-dialog" aria-labelledby="pause-title" closedby="none">
+    <div class="dialog-panel">
+      <div class="dialog-badge">SURVEY SUSPENDED</div>
+      <h1 id="pause-title" class="dialog-title dialog-title--sm">Operations Paused</h1>
+      <p id="pause-sector-label" class="dialog-subtitle">Sector 01: The Basics</p>
+      <div class="dialog-actions dialog-actions--stack">
+        <button id="pause-resume-btn" type="button" class="btn btn--primary" autofocus>Resume Survey</button>
+        <button id="pause-restart-btn" type="button" class="btn btn--secondary">Restart Sector</button>
+        <button id="pause-levels-btn" type="button" class="btn btn--ghost">Select Sector</button>
+        <button id="pause-menu-btn" type="button" class="btn btn--ghost">Main Menu</button>
+      </div>
+    </div>
+  </dialog>
+
+  <!-- Victory Dialog -->
+  <dialog id="dialog-victory" class="survey-dialog" aria-labelledby="victory-title" closedby="none">
+    <div class="dialog-panel">
+      <div class="dialog-badge dialog-badge--success">LASER VIADUCT CRYSTALLIZED</div>
+      <h1 id="victory-title" class="dialog-title dialog-title--sm">Sector Bridged!</h1>
+      <div id="victory-stars" class="victory-stars" aria-label="Star rating">★★★</div>
+      <dl class="score-breakdown" id="victory-breakdown">
+        <div><dt>Base Completion</dt><dd id="vic-base">0</dd></div>
+        <div><dt>Time Remaining Bonus</dt><dd id="vic-time">0</dd></div>
+        <div><dt>Precision &amp; Integrity Bonus</dt><dd id="vic-precision">0</dd></div>
+        <div class="score-total"><dt>Total Sector Score</dt><dd id="vic-total">0</dd></div>
+      </dl>
+      <p id="victory-message" class="dialog-subtitle"></p>
+      <div class="dialog-actions">
+        <button id="victory-next-btn" type="button" class="btn btn--primary" autofocus>Next Sector</button>
+        <button id="victory-replay-btn" type="button" class="btn btn--secondary">Replay</button>
+        <button id="victory-levels-btn" type="button" class="btn btn--ghost">Sectors</button>
+      </div>
+    </div>
+  </dialog>
+
+  <!-- Game Over Dialog -->
+  <dialog id="dialog-gameover" class="survey-dialog" aria-labelledby="gameover-title" closedby="none">
+    <div class="dialog-panel">
+      <div class="dialog-badge dialog-badge--danger">SURVEY ABORTED</div>
+      <h1 id="gameover-title" class="dialog-title dialog-title--sm">Viaduct Failure</h1>
+      <p id="gameover-reason" class="dialog-subtitle">The survey window closed before the laser viaduct could stabilize.</p>
+      <div class="dialog-actions">
+        <button id="gameover-retry-btn" type="button" class="btn btn--primary" autofocus>Retry Sector</button>
+        <button id="gameover-levels-btn" type="button" class="btn btn--secondary">Select Sector</button>
+        <button id="gameover-menu-btn" type="button" class="btn btn--ghost">Main Menu</button>
+      </div>
+    </div>
+  </dialog>
 </body>
 </html>
