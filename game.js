@@ -385,6 +385,87 @@
       icebergs: [],
       calving: { enabled: false, interval: 10, warningSec: 2.2, zones: [] },
       starThresholds: { three: 60, two: 30 }
+    },
+    {
+      number: 3,
+      name: 'Temperature Shift',
+      subtitle: 'Handle expansion and contraction cycles while aligning scopes.',
+      hint: 'Freeze (-16°C) expands floes inward; Thaw (+6°C) contracts them. Compensate with Q/E or mouse as floes drift.',
+      timeLimit: 120,
+      lockDuration: 1.05,
+      thermal: { enabled: true, baseTemp: -5, period: 14, minTemp: -16, maxTemp: 6, ampX: 24, ampY: 20, driftDeg: 2.2 },
+      floes: [
+        { x: 85, y: 175, w: 175, h: 195, expandAxisX: 1, expandAxisY: -0.75 },
+        { x: 85, y: 425, w: 175, h: 205, expandAxisX: 1, expandAxisY: 0.75 }
+      ],
+      rigs: [
+        { id: 1, label: 'NORTH', floeIndex: 0, baseX: 222, railY1: 202, railY2: 342, startT: 0.45, startAngle: 8, minAngle: -52, maxAngle: 52 },
+        { id: 2, label: 'SOUTH', floeIndex: 1, baseX: 222, railY1: 452, railY2: 595, startT: 0.55, startAngle: -8, minAngle: -52, maxAngle: 52 }
+      ],
+      targets: [
+        { id: 1, label: 'NORTH PIER', x: 1015, y: 245, radius: 22, assignedRig: 1 },
+        { id: 2, label: 'SOUTH PIER', x: 1015, y: 545, radius: 22, assignedRig: 2 }
+      ],
+      obstacles: [
+        {
+          type: 'rock',
+          points: [
+            { x: 545, y: 362 }, { x: 668, y: 356 }, { x: 690, y: 400 }, { x: 662, y: 440 }, { x: 552, y: 434 }, { x: 528, y: 398 }
+          ]
+        },
+        {
+          type: 'rock',
+          points: [
+            { x: 805, y: 372 }, { x: 870, y: 368 }, { x: 882, y: 412 }, { x: 855, y: 432 }, { x: 798, y: 420 }
+          ]
+        }
+      ],
+      icebergs: [],
+      calving: { enabled: false, interval: 10, warningSec: 2.2, zones: [] },
+      starThresholds: { three: 58, two: 28 }
+    },
+    {
+      number: 4,
+      name: 'Iceberg Danger',
+      subtitle: 'Avoid moving and calving icebergs while completing the viaduct.',
+      hint: 'Watch for amber calving cracks up north. Slide rigs or cut beams (Space) if an iceberg crosses your lane!',
+      timeLimit: 125,
+      lockDuration: 1.0,
+      thermal: { enabled: false, baseTemp: -7, period: 16, minTemp: -7, maxTemp: -7, ampX: 0, ampY: 0, driftDeg: 0 },
+      floes: [
+        { x: 85, y: 175, w: 175, h: 205, expandAxisX: 1, expandAxisY: -0.3 },
+        { x: 85, y: 420, w: 175, h: 215, expandAxisX: 1, expandAxisY: 0.3 }
+      ],
+      rigs: [
+        { id: 1, label: 'NORTH', floeIndex: 0, baseX: 222, railY1: 198, railY2: 358, startT: 0.5, startAngle: 0, minAngle: -52, maxAngle: 52 },
+        { id: 2, label: 'SOUTH', floeIndex: 1, baseX: 222, railY1: 442, railY2: 604, startT: 0.5, startAngle: 0, minAngle: -52, maxAngle: 52 }
+      ],
+      targets: [
+        { id: 1, label: 'NORTH PIER', x: 1015, y: 255, radius: 22, assignedRig: 1 },
+        { id: 2, label: 'SOUTH PIER', x: 1015, y: 535, radius: 22, assignedRig: 2 }
+      ],
+      obstacles: [
+        {
+          type: 'rock',
+          points: [
+            { x: 585, y: 374 }, { x: 652, y: 368 }, { x: 668, y: 405 }, { x: 642, y: 428 }, { x: 578, y: 418 }
+          ]
+        }
+      ],
+      icebergs: [
+        { x: 425, y: 210, vy: 52, rx: 28, ry: 34, seed: 1 },
+        { x: 625, y: 510, vy: 58, rx: 30, ry: 36, seed: 2 },
+        { x: 810, y: 320, vy: 48, rx: 26, ry: 32, seed: 3 }
+      ],
+      calving: {
+        enabled: true,
+        interval: 8.5,
+        warningSec: 2.2,
+        zones: [
+          { x: 525, rx: 25, ry: 30, vy: 64 }
+        ]
+      },
+      starThresholds: { three: 56, two: 26 }
     }
   ];
 })();
