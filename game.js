@@ -466,6 +466,62 @@
         ]
       },
       starThresholds: { three: 56, two: 26 }
+    },
+    {
+      number: 5,
+      name: 'Fjord Master',
+      subtitle: 'Combine dual targets, temperature changes, moving icebergs and tighter time limits.',
+      hint: 'Mastery sector: weave past basalt spires, counter thermal drift, time calving bergs, and beat the 95s clock!',
+      timeLimit: 95,
+      lockDuration: 1.1,
+      thermal: { enabled: true, baseTemp: -5, period: 12, minTemp: -18, maxTemp: 8, ampX: 22, ampY: 18, driftDeg: 2.4 },
+      floes: [
+        { x: 85, y: 170, w: 175, h: 195, expandAxisX: 1, expandAxisY: -0.75 },
+        { x: 85, y: 430, w: 175, h: 195, expandAxisX: 1, expandAxisY: 0.75 }
+      ],
+      rigs: [
+        { id: 1, label: 'NORTH', floeIndex: 0, baseX: 222, railY1: 195, railY2: 348, startT: 0.25, startAngle: 12, minAngle: -54, maxAngle: 54 },
+        { id: 2, label: 'SOUTH', floeIndex: 1, baseX: 222, railY1: 452, railY2: 604, startT: 0.75, startAngle: -12, minAngle: -54, maxAngle: 54 }
+      ],
+      targets: [
+        { id: 1, label: 'NORTH PIER', x: 1015, y: 240, radius: 21, assignedRig: 1 },
+        { id: 2, label: 'SOUTH PIER', x: 1015, y: 550, radius: 21, assignedRig: 2 }
+      ],
+      obstacles: [
+        {
+          type: 'rock',
+          points: [
+            { x: 528, y: 358 }, { x: 642, y: 354 }, { x: 662, y: 398 }, { x: 636, y: 436 }, { x: 534, y: 432 }, { x: 510, y: 395 }
+          ]
+        },
+        {
+          type: 'rock',
+          points: [
+            { x: 686, y: 162 }, { x: 748, y: 168 }, { x: 742, y: 226 }, { x: 682, y: 222 }
+          ]
+        },
+        {
+          type: 'rock',
+          points: [
+            { x: 456, y: 568 }, { x: 520, y: 572 }, { x: 515, y: 642 }, { x: 452, y: 638 }
+          ]
+        }
+      ],
+      icebergs: [
+        { x: 418, y: 245, vy: 56, rx: 25, ry: 30, seed: 4 },
+        { x: 615, y: 540, vy: 62, rx: 26, ry: 32, seed: 5 },
+        { x: 830, y: 370, vy: 54, rx: 24, ry: 28, seed: 6 }
+      ],
+      calving: {
+        enabled: true,
+        interval: 7.5,
+        warningSec: 2.1,
+        zones: [
+          { x: 740, rx: 24, ry: 28, vy: 68 },
+          { x: 510, rx: 23, ry: 27, vy: 64 }
+        ]
+      },
+      starThresholds: { three: 40, two: 18 }
     }
   ];
 })();
