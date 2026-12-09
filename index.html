@@ -9,10 +9,94 @@
   <script src="game.js" defer></script>
 </head>
 <body class="app-shell">
+  <header id="hud-bar" class="hud-bar" aria-label="Survey telemetry and controls">
+    <div class="hud-brand">
+      <span class="hud-code">G0966</span>
+      <div class="hud-level-meta">
+        <span id="hud-level-badge" class="hud-level-badge">SECTOR 01</span>
+        <span id="hud-level-name" class="hud-level-name">The Basics</span>
+      </div>
+    </div>
+
+    <div class="hud-meters">
+      <div class="hud-stat">
+        <span class="hud-label">SCORE</span>
+        <span id="hud-score" class="hud-value">0000</span>
+      </div>
+
+      <div class="hud-stat">
+        <span class="hud-label">TIME</span>
+        <span id="hud-timer" class="hud-value">01:30</span>
+      </div>
+
+      <div class="hud-stat hud-stat--wide">
+        <div class="hud-label-row">
+          <span class="hud-label">THERMAL</span>
+          <span id="hud-temp" class="hud-value-sm">-4.0°C</span>
+        </div>
+        <div class="meter-track" aria-hidden="true">
+          <div id="hud-temp-bar" class="meter-fill meter-fill--thermal"></div>
+        </div>
+        <span id="hud-temp-phase" class="hud-sublabel">STABLE</span>
+      </div>
+
+      <div class="hud-stat hud-stat--wide">
+        <div class="hud-label-row">
+          <span class="hud-label">INTEGRITY</span>
+          <span id="hud-integrity" class="hud-value-sm">100%</span>
+        </div>
+        <div class="meter-track" aria-hidden="true">
+          <div id="hud-integrity-bar" class="meter-fill meter-fill--integrity"></div>
+        </div>
+      </div>
+
+      <div class="hud-stat hud-stat--wide">
+        <div class="hud-label-row">
+          <span class="hud-label">VIADUCT LOCK</span>
+          <span id="hud-lock" class="hud-value-sm">0%</span>
+        </div>
+        <div class="meter-track" aria-hidden="true">
+          <div id="hud-lock-bar" class="meter-fill meter-fill--lock"></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="hud-actions">
+      <button id="btn-mute" type="button" class="hud-btn" aria-pressed="false" aria-label="Toggle sound effects">SFX: ON</button>
+      <button id="btn-restart" type="button" class="hud-btn" aria-label="Restart current level">Restart</button>
+      <button id="btn-pause" type="button" class="hud-btn hud-btn--accent" aria-label="Pause game">Pause</button>
+    </div>
+  </header>
+
   <main id="game-stage" class="game-stage">
     <div class="canvas-frame">
       <canvas id="fjord-canvas" width="1200" height="700" aria-label="G0966 Fjord Theodolite interactive fjord playfield"></canvas>
+      <div id="hud-hint" class="hud-hint" aria-live="polite"></div>
     </div>
+
+    <section id="rig-dock" class="rig-dock" aria-label="Theodolite rig controls">
+      <div id="rig-selector" class="rig-selector" role="group" aria-label="Active theodolite rig"></div>
+
+      <div class="rig-readout">
+        <div class="readout-chip">
+          <span class="hud-label">BEARING</span>
+          <span id="hud-angle" class="hud-value-sm">+00.0°</span>
+        </div>
+        <div class="readout-chip">
+          <span class="hud-label">RAIL POS</span>
+          <span id="hud-elevation" class="hud-value-sm">50%</span>
+        </div>
+      </div>
+
+      <div class="rig-controls" role="group" aria-label="Manual scope and rail adjustments">
+        <button id="ctrl-slide-up" type="button" class="ctrl-btn" aria-label="Slide rig up">▲ Rail</button>
+        <button id="ctrl-slide-down" type="button" class="ctrl-btn" aria-label="Slide rig down">▼ Rail</button>
+        <button id="ctrl-rot-ccw" type="button" class="ctrl-btn" aria-label="Rotate scope counter-clockwise">↺ Aim</button>
+        <button id="ctrl-rot-cw" type="button" class="ctrl-btn" aria-label="Rotate scope clockwise">↻ Aim</button>
+        <button id="btn-fire-laser" type="button" class="ctrl-btn ctrl-btn--fire" aria-pressed="false">FIRE LASER [Space]</button>
+      </div>
+    </section>
+
     <div id="sr-announcer" class="visually-hidden" aria-live="polite" aria-atomic="true"></div>
   </main>
 </body>
