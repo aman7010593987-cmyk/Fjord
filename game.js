@@ -524,4 +524,93 @@
       starThresholds: { three: 40, two: 18 }
     }
   ];
+
+  // === Scenery & World Renderer ===
+  class FjordRenderer {
+    constructor() {
+      this.stars = Array.from({ length: 48 }, (_, i) => ({
+        x: ((i * 197 + 43) % WORLD_W),
+        y: ((i * 71 + 19) % 108),
+        r: (i % 3 === 0 ? 1.5 : 0.9),
+        phase: i * 0.7
+      }));
+    }
+
+    drawBackdrop(ctx, time, thermalRatio) {
+      // Polar sky gradient
+      const skyGrad = ctx.createLinearGradient(0, 0, 0, 155);
+      skyGrad.addColorStop(0, '#05101d');
+      skyGrad.addColorStop(0.55, '#0c2742');
+      skyGrad.addColorStop(1, '#194563');
+      ctx.fillStyle = skyGrad;
+      ctx.fillRect(0, 0, WORLD_W, 155);
+
+      // Subtle Arctic stars
+      for (const s of this.stars) {
+        const alpha = 0.35 + 0.35 * Math.sin(time * 1.4 + s.phase);
+        ctx.fillStyle = `rgba(218, 244, 255, ${alpha.toFixed(2)})`;
+        ctx.beginPath();
+        ctx.arc(s.x, s.y, s.r, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      // Shimmering Aurora Borealis ribbons
+      ctx.save();
+      for (let band = 0; band < 2; band++) {
+        ctx.beginPath();
+        const baseY = 38 + band * 22;
+        ctx.moveTo(0, baseY);
+        for (let x = 0; x <= WORLD_W; x += 60) {
+          const wave = Math.sin(x * 0.006 + time * (0.45 + band * 0.15) + band) * 14;
+          ctx.lineTo(x, baseY + wave);
+        }
+        ctx.lineTo(WORLD_W, 0);
+        ctx.lineTo(0, 0);
+        ctx.closePath();
+        const aurGrad = ctx.createLinearGradient(0, 0, 0, baseY + 25);
+        aurGrad.addColorStop(0, 'rgba(62, 247, 212, 0)');
+        aurGrad.addColorStop(0.7, band === 0 ? 'rgba(62, 247, 212, 0.12)' : 'rgba(88, 213, 255, 0.09)');
+        aurGrad.addColorStop(1, 'rgba(62, 247, 212, 0)');
+        ctx.fillStyle = aurGrad;
+        ctx.fill();
+      }
+      ctx.restore();
+
+      // Distant fjord mountain range
+      const farPeaks = [
+        [0, 138], [85, 76], [175, 112], [270, 56], [365, 108], [465, 68],
+        [580, 118], [685, 58], [790, 102], [900, 62], [1010, 104], [1110, 66], [1200, 118], [1200, 150], [0, 150]
+      ];
+      ctx.fillStyle = '#0d2238';
+      ctx.beginPath();
+      farPeaks.forEach(([px, py], i) => (i === 0 ? ctx.moveTo(px, py) : ctx.lineTo(px, py)));
+      ctx.closePath();
+      ctx.fill();
+
+      // Foreground snow-capped glacier cliffs on northern horizon
+      const nearRidge = [
+        [0, 146], [115, 102], [230, 128], [345, 92], [455, 124], [575, 96],
+        [695, 130], [815, 90], [945, 124], [1065, 94], [1200, 132], [1200, 154], [0, 154]
+      ];
+      ctx.fillStyle = '#153450';
+      ctx.beginPath();
+      nearRidge.forEach(([px, py], i) => (i === 0 ? ctx.moveTo(px, py) : ctx.lineTo(px, py)));
+      ctx.closePath();
+      ctx.fill();
+
+      // Snow rim along northern glacier shelf
+      ctx.strokeStyle = thermalRatio < 0 ? 'rgba(182, 238, 255, 0.55)' : 'rgba(218, 236, 248, 0.42)';
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      nearRidge.slice(0, 11).forEach(([px, py], i) => (i === 0 ? ctx.moveTo(px, py) : ctx.lineTo(px, py)));
+      ctx.stroke();
+
+      // Northern icy shelf lip overlooking the fjord channel
+      const shelfGrad = ctx.createLinearGradient(0, 144, 0, 164);
+      shelfGrad.addColorStop(0, '#5a93b8');
+      shelfGrad.addColorStop(1, '#265475');
+      ctx.fillStyle = shelfGrad;
+      ctx.fillRect(0, 144, WORLD_W, 18);
+    }
+  }
 })();
