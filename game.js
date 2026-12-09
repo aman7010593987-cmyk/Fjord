@@ -1043,4 +1043,170 @@
       }
     }
   }
+
+  // === Iceberg & Glacier Calving System ===
+  class IcebergSystem {
+    constructor() {
+      this.bergs = [];
+      this.calveTimer = 0;
+      this.calveZoneIdx = 0;
+      this.activeWarning = null;
+    }
+
+    init(level) {
+      this.bergs = (level.icebergs || []).map((cfg) => this.createBerg(cfg, true));
+      this.calveTimer = level.calving && level.calving.enabled ? level.calving.interval * 0.45 : 0;
+      this.calveZoneIdx = 0;
+      this.activeWarning = null;
+    }
+
+    createBerg(cfg, persistent) {
+      const vertices = [];
+      const count = 7;
+      for (let i = 0; i < count; i++) {
+        const a = (i / count) * Math.PI * 2;
+        const jitter = 0.78 + 0.34 * Math.abs(Math.sin(cfg.seed * 7.13 + i * 2.41));
+        vertices.push({
+          ox: Math.cos(a) * cfg.rx * jitter,
+          oy: Math.sin(a) * cfg.ry * jitter
+        });
+      }
+      return {
+        x: cfg.x,
+        y: cfg.y,
+        rx: cfg.rx,
+        ry: cfg.ry,
+        vy: cfg.vy,
+        seed: cfg.seed || 1,
+        persistent,
+        wobblePhase: (cfg.seed || 1) * 1.7,
+        vertices
+      };
+    }
+
+    getWorldPolygon(berg, time) {
+      const swayX = Math.sin(time * 1.1 + berg.wobblePhase) * 4;
+      return berg.vertices.map((v) => ({
+        x: berg.x + swayX + v.ox,
+        y: berg.y + v.oy
+      }));
+    }
+
+    update(dt, level, time, onCalveSpawn, onWake) {
+      for (let i = this.bergs.length - 1; i >= 0; i--) {
+        const b = this.bergs[i];
+        b.y += b.vy * dt;
+        if (Math.random() < dt * 2.2 && onWake) {
+          onWake(b.x, b.y - b.ry * 0.65);
+        }
+        if (b.y - b.ry > WORLD_H + 35) {
+          if (b.persistent) {
+            b.y = 148 - b.ry;
+          } else {
+            this.bergs.splice(i, 1);
+          }
+        }
+      }
+
+      const calv = level.calving;
+      if (!calv || !calv.enabled || !calv.zones.length) return;
+
+      this.calveTimer -= dt;
+      if (!this.activeWarning && this.calveTimer <= calv.warningSec) {
+        const zone = calv.zones[this.calveZoneIdx % calv.zones.length];
+        this.activeWarning = {
+          zone,
+          remaining: Math.max(0.2, this.calveTimer),
+          total: calv.warningSec
+        };
+      } else if (this.activeWarning) {
+        this.activeWarning.remaining = Math.max(0, this.calveTimer);
+      }
+
+      if (this.calveTimer <= 0) {
+        const zone = calv.zones[this.calveZoneIdx % calv.zones.length];
+        this.calveZoneIdx += 1;
+        this.activeWarning = null;
+        this.calveTimer = calv.interval;
+        const spawned = this.createBerg(
+          {
+            x: zone.x,
+            y: 162,
+            rx: zone.rx,
+            ry: zone.ry,
+            vy: zone.vy,
+            seed: this.calveZoneIdx + Math.floor(time)
+          },
+          false
+        );
+        this.bergs.push(spawned);
+        if (onCalveSpawn) onCalveSpawn(zone.x, 166);
+      }
+    }
+
+    draw(ctx, time) {
+      // Draw calving telegraph on northern shelf
+      if (this.activeWarning) {
+        const { zone, remaining, total } = this.activeWarning;
+        const urgency = 1 - remaining / total;
+        ctx.save();
+        ctx.fillStyle = `rgba(255, 168, 76, ${(0.18 + 0.25 * urgency).toFixed(2)})`;
+        ctx.fillRect(zone.x - zone.rx - 8, 144, (zone.rx + 8) * 2, 22);
+
+        ctx.strokeStyle = `rgba(255, 200, 110, ${(0.55 + 0.45 * Math.sin(time * 18)).toFixed(2)})`;
+        ctx.lineWidth = 2;
+        ctx.setLineDash([5, 5]);
+        ctx.beginPath();
+        ctx.moveTo(zone.x, 166);
+        ctx.lineTo(zone.x, 260);
+        ctx.stroke();
+        ctx.setLineDash([]);
+
+        ctx.font = '700 10px ui-monospace, Consolas, monospace';
+        ctx.fillStyle = '#ffd58a';
+        ctx.textAlign = 'center';
+        ctx.fillText('CALVING!', zone.x, 138);
+        ctx.restore();
+      }
+
+      // Draw drifting icebergs
+      for (const b of this.bergs) {
+        const poly = this.getWorldPolygon(b, time);
+        ctx.save();
+
+        // Underwater ice shelf glow
+        ctx.fillStyle = 'rgba(72, 178, 212, 0.22)';
+        ctx.beginPath();
+        poly.forEach((p, i) => (i === 0 ? ctx.moveTo(p.x + 5, p.y + 6) : ctx.lineTo(p.x + 5, p.y + 6)));
+        ctx.closePath();
+        ctx.fill();
+
+        // Surface glacial body
+        const grad = ctx.createLinearGradient(b.x - b.rx, b.y - b.ry, b.x + b.rx, b.y + b.ry);
+        grad.addColorStop(0, '#eefaff');
+        grad.addColorStop(0.55, '#a8e1f6');
+        grad.addColorStop(1, '#589fc0');
+        ctx.fillStyle = grad;
+        ctx.beginPath();
+        poly.forEach((p, i) => (i === 0 ? ctx.moveTo(p.x, p.y) : ctx.lineTo(p.x, p.y)));
+        ctx.closePath();
+        ctx.fill();
+
+        ctx.strokeStyle = 'rgba(225, 249, 255, 0.8)';
+        ctx.lineWidth = 1.8;
+        ctx.stroke();
+
+        // Internal facet line
+        ctx.strokeStyle = 'rgba(28, 86, 118, 0.35)';
+        ctx.lineWidth = 1.2;
+        ctx.beginPath();
+        ctx.moveTo(b.x - b.rx * 0.35, b.y - b.ry * 0.25);
+        ctx.lineTo(b.x + b.rx * 0.15, b.y + b.ry * 0.05);
+        ctx.lineTo(b.x + b.rx * 0.35, b.y - b.ry * 0.3);
+        ctx.stroke();
+
+        ctx.restore();
+      }
+    }
+  }
 })();
