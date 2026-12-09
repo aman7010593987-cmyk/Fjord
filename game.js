@@ -304,4 +304,87 @@
       return this.rayPolygonIntersect(ox, oy, dx, dy, bounds);
     }
   };
+
+  // === Level Definitions (5 Progressive Fjord Sectors) ===
+  const LEVELS = [
+    {
+      number: 1,
+      name: 'The Basics',
+      subtitle: 'Learn theodolite alignment and build a straight laser viaduct.',
+      hint: 'Aim scope with Mouse or A/D (Q/E fine), slide with W/S, press Space to Fire Laser.',
+      timeLimit: 90,
+      lockDuration: 0.9,
+      thermal: { enabled: false, baseTemp: -4, period: 16, minTemp: -4, maxTemp: -4, ampX: 0, ampY: 0, driftDeg: 0 },
+      floes: [
+        { x: 90, y: 205, w: 175, h: 380, expandAxisX: 1, expandAxisY: 0 }
+      ],
+      rigs: [
+        { id: 1, label: 'RIG-1', floeIndex: 0, baseX: 225, railY1: 240, railY2: 550, startT: 0.22, startAngle: -16, minAngle: -52, maxAngle: 52 }
+      ],
+      targets: [
+        { id: 1, label: 'PIER-A', x: 1015, y: 410, radius: 24, assignedRig: 1 }
+      ],
+      obstacles: [
+        {
+          type: 'rock',
+          points: [
+            { x: 560, y: 155 }, { x: 645, y: 162 }, { x: 668, y: 235 }, { x: 590, y: 248 }, { x: 545, y: 210 }
+          ]
+        },
+        {
+          type: 'rock',
+          points: [
+            { x: 585, y: 548 }, { x: 675, y: 560 }, { x: 695, y: 645 }, { x: 575, y: 655 }, { x: 555, y: 590 }
+          ]
+        }
+      ],
+      icebergs: [],
+      calving: { enabled: false, interval: 10, warningSec: 2.2, zones: [] },
+      starThresholds: { three: 55, two: 28 }
+    },
+    {
+      number: 2,
+      name: 'Split Channels',
+      subtitle: 'Align dual targets across two separate lanes.',
+      hint: 'Switch rigs with 1 / 2 or Tab. Slide each rig past its rock spire and bridge both lanes simultaneously.',
+      timeLimit: 110,
+      lockDuration: 1.0,
+      thermal: { enabled: false, baseTemp: -6, period: 16, minTemp: -6, maxTemp: -6, ampX: 0, ampY: 0, driftDeg: 0 },
+      floes: [
+        { x: 85, y: 170, w: 175, h: 205, expandAxisX: 1, expandAxisY: -0.4 },
+        { x: 85, y: 425, w: 175, h: 210, expandAxisX: 1, expandAxisY: 0.4 }
+      ],
+      rigs: [
+        { id: 1, label: 'NORTH', floeIndex: 0, baseX: 222, railY1: 195, railY2: 348, startT: 0.2, startAngle: 14, minAngle: -52, maxAngle: 52 },
+        { id: 2, label: 'SOUTH', floeIndex: 1, baseX: 222, railY1: 452, railY2: 608, startT: 0.8, startAngle: -14, minAngle: -52, maxAngle: 52 }
+      ],
+      targets: [
+        { id: 1, label: 'NORTH PIER', x: 1015, y: 250, radius: 22, assignedRig: 1 },
+        { id: 2, label: 'SOUTH PIER', x: 1015, y: 545, radius: 22, assignedRig: 2 }
+      ],
+      obstacles: [
+        {
+          type: 'rock',
+          points: [
+            { x: 495, y: 362 }, { x: 695, y: 356 }, { x: 718, y: 405 }, { x: 682, y: 442 }, { x: 505, y: 436 }, { x: 478, y: 398 }
+          ]
+        },
+        {
+          type: 'rock',
+          points: [
+            { x: 632, y: 160 }, { x: 715, y: 168 }, { x: 706, y: 258 }, { x: 642, y: 262 }, { x: 618, y: 212 }
+          ]
+        },
+        {
+          type: 'rock',
+          points: [
+            { x: 515, y: 528 }, { x: 602, y: 534 }, { x: 594, y: 638 }, { x: 510, y: 642 }, { x: 496, y: 582 }
+          ]
+        }
+      ],
+      icebergs: [],
+      calving: { enabled: false, interval: 10, warningSec: 2.2, zones: [] },
+      starThresholds: { three: 60, two: 30 }
+    }
+  ];
 })();
