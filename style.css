@@ -725,6 +725,22 @@ code {
     padding: 0.4rem 0.6rem;
     justify-content: center;
   }
+
+  .canvas-frame {
+    align-content: center;
+    gap: 0.45rem;
+    padding: 0.35rem;
+  }
+
+  .hud-hint {
+    position: static;
+    transform: none;
+    white-space: normal;
+    border-radius: var(--radius-sm);
+    font-size: 0.76rem;
+    inline-size: 100%;
+    max-inline-size: 100%;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {
