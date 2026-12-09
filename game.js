@@ -130,4 +130,83 @@
       });
     }
   }
+
+  // === Persistence Manager (localStorage) ===
+  class StorageManager {
+    constructor(totalLevels = 5) {
+      this.totalLevels = totalLevels;
+      this.data = this.load();
+    }
+
+    defaultState() {
+      return {
+        unlockedLevel: 1,
+        bestScores: {},
+        stars: {},
+        muted: false
+      };
+    }
+
+    load() {
+      try {
+        const raw = window.localStorage.getItem(STORAGE_KEY);
+        if (!raw) return this.defaultState();
+        const parsed = JSON.parse(raw);
+        return {
+          unlockedLevel: Math.min(this.totalLevels, Math.max(1, Number(parsed.unlockedLevel) || 1)),
+          bestScores: parsed.bestScores && typeof parsed.bestScores === 'object' ? parsed.bestScores : {},
+          stars: parsed.stars && typeof parsed.stars === 'object' ? parsed.stars : {},
+          muted: Boolean(parsed.muted)
+        };
+      } catch {
+        return this.defaultState();
+      }
+    }
+
+    save() {
+      try {
+        window.localStorage.setItem(STORAGE_KEY, JSON.stringify(this.data));
+      } catch {
+        // Ignore quota or private-browsing storage errors gracefully
+      }
+    }
+
+    isUnlocked(levelNumber) {
+      return levelNumber <= this.data.unlockedLevel;
+    }
+
+    getBestScore(levelNumber) {
+      return Number(this.data.bestScores[levelNumber]) || 0;
+    }
+
+    getStars(levelNumber) {
+      return Number(this.data.stars[levelNumber]) || 0;
+    }
+
+    getTotalScore() {
+      let sum = 0;
+      for (let i = 1; i <= this.totalLevels; i++) {
+        sum += this.getBestScore(i);
+      }
+      return sum;
+    }
+
+    recordCompletion(levelNumber, score, starCount) {
+      if (levelNumber >= this.data.unlockedLevel && levelNumber < this.totalLevels) {
+        this.data.unlockedLevel = levelNumber + 1;
+      }
+      if (score > this.getBestScore(levelNumber)) {
+        this.data.bestScores[levelNumber] = score;
+      }
+      if (starCount > this.getStars(levelNumber)) {
+        this.data.stars[levelNumber] = starCount;
+      }
+      this.save();
+    }
+
+    setMuted(muted) {
+      this.data.muted = Boolean(muted);
+      this.save();
+    }
+  }
 })();
